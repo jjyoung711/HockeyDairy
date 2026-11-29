@@ -1,0 +1,416 @@
+.record-form > .field + .field {
+  margin-top: 24px;
+}
+/* 맨 위 훈련·경기 전환 아래 */
+.record-form > .segmented + .field {
+  margin-top: 16px;
+}
+.record-form .field {
+  min-width: 0;
+}
+
+.date-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.date-row .input {
+  flex: 1 1 auto;
+  max-width: 230px;
+}
+.date-weekday {
+  flex: none;
+  color: var(--c-ink-2);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.link-btn {
+  align-self: flex-start;
+  min-height: 32px;
+  color: var(--c-navy-800);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* 날짜별 기록 목록 */
+.record-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.record-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 14px 16px 14px 18px;
+  border-radius: 16px;
+  background: var(--c-fill);
+  text-align: left;
+  transition: background-color 0.12s;
+}
+.record-card:hover {
+  background: var(--c-fill-strong);
+}
+.record-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.record-card-team {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+.record-card-team-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.record-card-time {
+  flex: none;
+  color: var(--c-ink-2);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.record-card-detail {
+  color: var(--c-ink-2);
+  font-size: 14px;
+}
+.record-card-versus {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 15px;
+}
+.record-card-score {
+  flex: none;
+  font-size: 17px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.record-card-opponent {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--c-ink-2);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.record-card-hidden {
+  flex: none;
+  color: var(--c-ink-4);
+}
+.record-card-memo {
+  overflow: hidden;
+  color: var(--c-ink-3);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kind-badge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.kind-badge--training {
+  background: var(--c-navy-50);
+  color: var(--c-navy-900);
+}
+.kind-badge--match {
+  background: var(--c-danger-bg);
+  color: var(--c-danger);
+}
+
+.result-badge {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: 26px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.result-badge--md {
+  min-width: 38px;
+  height: 34px;
+  border-radius: 10px;
+  font-size: 17px;
+}
+.result-badge--win {
+  background: var(--c-win);
+  color: #fff;
+}
+.result-badge--loss {
+  background: var(--c-match);
+  color: #fff;
+}
+.result-badge--draw {
+  background: var(--c-fill-strong);
+  color: var(--c-ink-2);
+}
+
+/* 훈련 내용 머리: 제목 + '시간도 적기' 스위치 */
+.skill-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.skill-times-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  color: var(--c-ink-2);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* 훈련 항목: 두 줄 타일. 고르면 네이비로 채우고 오른쪽에 분 표시 */
+.skill-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.skill-tile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  min-height: 52px;
+  padding-right: 6px;
+  border-radius: 14px;
+  background: var(--c-fill);
+  transition: background-color 0.15s;
+}
+.skill-tile:hover:not(.is-checked) {
+  background: var(--c-fill-strong);
+}
+.skill-tile.is-checked {
+  background: var(--c-navy-900);
+  color: #fff;
+}
+.skill-tile.is-open {
+  grid-column: 1 / -1;
+  padding-bottom: 6px;
+}
+.skill-check {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 4px 0 12px;
+  cursor: pointer;
+}
+.skill-checkbox {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.skill-checkbox:focus-visible ~ .skill-name {
+  outline: 3px solid rgba(35, 112, 205, 0.5);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.skill-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--c-ink-3);
+}
+.skill-tile.is-checked .skill-mark {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+.skill-name {
+  min-width: 0;
+  color: var(--c-ink-2);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+.skill-tile.is-checked .skill-name {
+  color: #fff;
+  font-weight: 700;
+}
+.skill-tile .dp-trigger {
+  flex: none;
+}
+.skill-tile .dp-chip {
+  min-width: 52px;
+  min-height: 34px;
+  padding: 0 10px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: 15px;
+}
+.skill-tile .dp-chip.is-zero {
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.72);
+}
+.skill-tile .dp-trigger[aria-expanded='true'] .dp-chip {
+  background: #fff;
+  color: var(--c-navy-900);
+}
+.skill-tile > .dp-panel {
+  flex: 1 0 100%;
+  margin: 0 0 0 6px;
+  color: var(--c-ink);
+}
+
+/* 시간 요약 */
+.time-summary {
+  margin-top: 4px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--c-fill);
+}
+.time-summary.is-over {
+  background: var(--c-danger-bg);
+}
+.time-summary-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.time-summary-list > div {
+  min-width: 0;
+}
+.time-summary-list dt {
+  color: var(--c-ink-3);
+  font-size: 12px;
+  font-weight: 600;
+}
+.time-summary-list dd {
+  margin: 2px 0 0;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.time-summary.is-over .time-summary-list > div:last-child dd {
+  color: var(--c-danger);
+}
+.time-summary-bar {
+  height: 6px;
+  margin-bottom: 12px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--c-fill-strong);
+}
+.time-summary-fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--c-training);
+}
+.time-summary.is-over .time-summary-fill {
+  background: var(--c-danger);
+}
+.time-summary-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 10px;
+  color: var(--c-danger);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* 경기 */
+.versus {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 16px 12px;
+  border-radius: 18px;
+  background: var(--c-navy-900);
+  color: #fff;
+}
+.versus-team {
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 800;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.versus-team.is-placeholder {
+  color: var(--c-navy-200);
+  font-weight: 600;
+}
+.versus-vs {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+.scoreboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.scoreboard-mid {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+}
+.scoreboard-mid .versus-vs {
+  background: var(--c-fill);
+  color: var(--c-ink-3);
+}
+.result-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+}
+.result-line-text {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.name-suggest {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

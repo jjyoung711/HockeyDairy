@@ -1,0 +1,615 @@
+/* ---------- 한 해 리포트 (달력 아래) ---------- */
+.report {
+  padding-top: 28px;
+}
+.report-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.report-title {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.report-year-nav {
+  display: flex;
+  gap: 2px;
+  margin-right: -8px;
+}
+
+/* 묶음 사이는 화면 끝까지 닿는 회색 띠로만 나눈다 (상자·테두리 없음) */
+.report-block + .report-block {
+  margin-top: 30px;
+}
+.report-block + .report-block::before {
+  content: '';
+  display: block;
+  height: 10px;
+  margin: 0 calc(-16px - var(--safe-right)) 28px calc(-16px - var(--safe-left));
+  background: var(--c-fill);
+}
+.block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.block-title {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.report-empty {
+  padding: 18px 0;
+  color: var(--c-ink-3);
+  font-size: 15px;
+  text-align: center;
+}
+
+.report-empty-year {
+  padding: 28px 20px;
+  border-radius: 18px;
+  background: var(--c-fill);
+  text-align: center;
+}
+.report-empty-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+.report-empty-desc {
+  margin-top: 4px;
+  color: var(--c-ink-3);
+  font-size: 14px;
+}
+
+/* 총 시간 */
+.report-overline {
+  color: var(--c-ink-3);
+  font-size: 14px;
+  font-weight: 600;
+}
+.report-hero {
+  margin-top: 2px;
+  color: var(--c-navy-900);
+  font-size: clamp(36px, 11vw, 48px);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+}
+.report-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--c-ink-3);
+  font-size: 15px;
+}
+.report-hero-meta b {
+  color: var(--c-ink);
+  font-weight: 700;
+}
+.report-split {
+  margin-top: 22px;
+}
+.split-legend {
+  display: flex;
+  gap: 28px;
+  margin: 12px 0 0;
+}
+.split-legend > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.split-legend dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-ink-3);
+  font-size: 13px;
+  font-weight: 600;
+}
+.split-legend dt::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--key);
+}
+.split-legend dd {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* 범례 */
+.legend {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.legend > li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--c-ink-3);
+  font-size: 13px;
+  font-weight: 600;
+}
+.legend > li::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--key);
+}
+
+/* 월별 막대그래프 */
+.month-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-height: 52px;
+  margin-bottom: 10px;
+}
+.month-readout-month {
+  color: var(--c-ink-2);
+  font-size: 15px;
+  font-weight: 700;
+}
+.month-readout b {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.month-readout-detail {
+  flex-basis: 100%;
+  color: var(--c-ink-3);
+  font-size: 13px;
+}
+.month-chart {
+  position: relative;
+  padding-left: 40px;
+}
+.month-axis {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 24px;
+  left: 0;
+  pointer-events: none;
+}
+.month-tick {
+  position: absolute;
+  left: 40px;
+  right: 0;
+  border-top: 1px solid var(--c-line);
+}
+.month-tick:first-child {
+  border-top-color: var(--c-line-strong);
+}
+.month-tick > span {
+  position: absolute;
+  left: -40px;
+  top: -8px;
+  width: 34px;
+  color: var(--c-ink-3);
+  font-size: 11px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.month-cols {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  height: 164px;
+}
+.month-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  border-radius: 8px;
+}
+.month-plot {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+}
+.month-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: min(18px, 62%);
+  min-height: 3px;
+  overflow: hidden;
+  border-radius: 4px 4px 0 0;
+  transition: opacity 0.15s;
+}
+.month-seg {
+  display: block;
+  min-height: 1px;
+}
+.month-x {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  color: var(--c-ink-3);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.month-col.is-selected .month-x {
+  color: var(--c-ink);
+  font-weight: 800;
+}
+.month-col.is-selected .month-plot {
+  background: linear-gradient(rgba(19, 41, 75, 0), rgba(19, 41, 75, 0.05));
+  border-radius: 8px 8px 0 0;
+}
+.month-col:hover .month-bar {
+  opacity: 0.85;
+}
+
+/* 팀별 */
+.team-stat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.team-stat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  row-gap: 2px;
+}
+.team-stat-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.team-stat-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.team-stat-value,
+.rank-value {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.team-stat-value small,
+.rank-value small {
+  min-width: 30px;
+  color: var(--c-ink-3);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: right;
+}
+.team-stat-sub {
+  grid-column: 1 / -1;
+  padding-left: 18px;
+  color: var(--c-ink-3);
+  font-size: 13px;
+}
+
+/* 훈련 항목별: 많이 한 순서의 가로 막대 */
+.rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rank-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  row-gap: 7px;
+}
+.rank-label {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rank-value {
+  font-size: 15px;
+}
+.rank-track {
+  grid-column: 1 / -1;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--c-fill);
+}
+.rank-fill {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--c-training);
+}
+.rank-row:first-child .rank-label {
+  font-weight: 800;
+}
+.rank-row.is-muted .rank-label {
+  color: var(--c-ink-3);
+}
+.rank-row.is-muted .rank-fill {
+  background: var(--c-ink-4);
+}
+.block-head > .segmented {
+  flex: none;
+  grid-auto-columns: auto;
+  padding: 3px;
+  border-radius: 12px;
+}
+.block-head > .segmented > button {
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+.rank-caption {
+  margin: -6px 0 12px;
+  color: var(--c-ink-3);
+  font-size: 13px;
+}
+.rank-untouched {
+  margin-top: 18px;
+  color: var(--c-ink-3);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.rank-untouched > span {
+  margin-right: 8px;
+  color: var(--c-ink-2);
+  font-weight: 700;
+}
+
+/* 경기 성적 */
+.filter-scroll {
+  display: flex;
+  gap: 6px;
+  margin: 0 calc(-16px - var(--safe-right)) 18px calc(-16px - var(--safe-left));
+  padding: 0 calc(16px + var(--safe-right)) 2px calc(16px + var(--safe-left));
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.filter-scroll::-webkit-scrollbar {
+  display: none;
+}
+.filter-scroll > .chip {
+  flex: none;
+}
+.match-record {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.match-record-main {
+  display: flex;
+  gap: 14px;
+  color: var(--c-ink-2);
+  font-size: 17px;
+  font-weight: 700;
+}
+.match-record-main b {
+  margin-right: 1px;
+  color: var(--c-ink);
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.match-record-games {
+  color: var(--c-ink-3);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.match-record-games b {
+  margin-right: 1px;
+  color: var(--c-ink-2);
+  font-weight: 800;
+}
+.match-rates {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 14px 0 0;
+}
+.match-rates dt {
+  color: var(--c-ink-3);
+  font-size: 13px;
+  font-weight: 600;
+}
+.match-rates dd {
+  margin: 2px 0 0;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.match-rates > div:first-child dd {
+  color: var(--c-navy-900);
+}
+
+.report-sub {
+  margin-top: 30px;
+}
+.sub-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.sub-title {
+  margin-bottom: 8px;
+  color: var(--c-ink-2);
+  font-size: 15px;
+  font-weight: 700;
+}
+.sub-head .sub-title {
+  margin-bottom: 0;
+}
+
+.opponent-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.opponent-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  row-gap: 4px;
+  padding: 12px 0;
+}
+.opponent-row + .opponent-row {
+  border-top: 1px solid var(--c-line);
+}
+.opponent-name {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.opponent-rate {
+  color: var(--c-ink);
+  font-size: 15px;
+  font-weight: 800;
+}
+.opponent-record {
+  grid-column: 1 / -1;
+  color: var(--c-ink-3);
+  font-size: 13px;
+}
+.opponent-row .seg-bar {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.history-list > li + li {
+  border-top: 1px solid var(--c-line);
+}
+.history-item {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 0;
+  text-align: left;
+}
+.history-item:hover .history-versus {
+  color: var(--c-navy-800);
+}
+.history-date {
+  color: var(--c-ink-3);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.history-main {
+  min-width: 0;
+}
+.history-versus {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history-versus em {
+  color: var(--c-ink-4);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+}
+.history-score {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* PC: 팀별·훈련 항목별은 나란히, 경기는 상대 팀별·경기 기록을 나란히 */
+@media (min-width: 1024px) {
+  .report-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 56px;
+    row-gap: 0;
+  }
+  .report-grid > .report-block--wide {
+    grid-column: 1 / -1;
+  }
+  .report-block + .report-block {
+    margin-top: 0;
+    padding-top: 36px;
+    padding-bottom: 36px;
+    border-top: 1px solid var(--c-line);
+  }
+  .report-block + .report-block::before {
+    display: none;
+  }
+  .report-grid > .report-block:first-child {
+    padding-bottom: 36px;
+  }
+  .match-lists {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 56px;
+    align-items: start;
+  }
+}
+
+.team-hidden-icon {
+  flex: none;
+  color: var(--c-ink-4);
+}

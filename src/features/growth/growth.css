@@ -1,0 +1,166 @@
+/* 나의 하키 성장 */
+.growth-card {
+  margin: 20px 0 calc(32px + env(safe-area-inset-bottom));
+  padding: 20px 18px 18px;
+  border-radius: 20px;
+  background: var(--c-fill);
+}
+.growth-title {
+  margin-bottom: 8px;
+  color: var(--c-ink-3);
+  font-size: 13px;
+  font-weight: 700;
+}
+.growth-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.growth-avatar {
+  position: relative;
+  flex: none;
+  width: 104px;
+  height: 104px;
+}
+.growth-avatar img {
+  display: block;
+  width: 104px;
+  height: 104px;
+  object-fit: contain;
+}
+.growth-avatar.is-burst img {
+  animation: growth-pop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.growth-sparkle {
+  position: absolute;
+  inset: -12px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 214, 102, 0.75), rgba(255, 214, 102, 0) 60%),
+    conic-gradient(from 0deg, transparent 0 8%, rgba(255, 236, 170, 0.9) 10%, transparent 12% 33%, rgba(255, 236, 170, 0.9) 35%, transparent 37% 58%, rgba(255, 236, 170, 0.9) 60%, transparent 62% 83%, rgba(255, 236, 170, 0.9) 85%, transparent 87%);
+  pointer-events: none;
+  animation: growth-sparkle 0.7s ease-out forwards;
+}
+.growth-info {
+  min-width: 0;
+}
+.growth-name {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.growth-name b {
+  margin-right: 2px;
+  color: #b4466b;
+}
+.growth-xp {
+  margin-top: 4px;
+  color: var(--c-ink-2);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 경험치 바: 짙은 차콜 안에 골드 → 살구 게이지, 숫자는 늘 바 한가운데 */
+.xp-bar {
+  position: relative;
+  height: 26px;
+  overflow: hidden;
+  border-radius: 13px;
+  background: #24262c;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45);
+}
+.xp-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 13px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(90deg, #f2b200, #ffb27f);
+  box-shadow: 0 0 10px rgba(255, 190, 90, 0.55);
+}
+.xp-fill.is-animated {
+  transition: width 0.9s cubic-bezier(0.25, 0.8, 0.3, 1);
+}
+.xp-fill.is-animated::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.55) 50%, transparent 70%);
+  background-size: 220% 100%;
+  animation: xp-shine 1.2s ease-out;
+}
+.xp-label {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  text-shadow:
+    0 0 2px #1a1b1f,
+    1px 1px 0 #1a1b1f,
+    -1px -1px 0 #1a1b1f,
+    1px -1px 0 #1a1b1f,
+    -1px 1px 0 #1a1b1f;
+}
+.xp-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--c-ink-3);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes growth-pop {
+  0% {
+    transform: scale(0.7);
+    filter: brightness(1.8);
+  }
+  100% {
+    transform: scale(1);
+    filter: none;
+  }
+}
+@keyframes growth-sparkle {
+  0% {
+    opacity: 0;
+    transform: scale(0.5) rotate(0deg);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.25) rotate(40deg);
+  }
+}
+@keyframes xp-shine {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xp-fill.is-animated {
+    transition: none;
+  }
+  .xp-fill.is-animated::after,
+  .growth-avatar.is-burst img,
+  .growth-sparkle {
+    animation: none;
+    display: none;
+  }
+  .growth-avatar.is-burst img {
+    display: block;
+  }
+}

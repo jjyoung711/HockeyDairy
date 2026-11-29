@@ -1,0 +1,368 @@
+.cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: calc(var(--page-safe-top) + 14px);
+}
+.cal-title {
+  display: flex;
+  min-width: 0;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.cal-title-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cal-title-rest {
+  flex: none;
+}
+
+.month-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 10px -6px 8px;
+}
+.month-label {
+  min-width: 112px;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.month-today {
+  margin-left: auto;
+  min-height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: var(--c-fill);
+  color: var(--c-navy-900);
+  font-size: 13px;
+  font-weight: 700;
+}
+.month-today[hidden] {
+  display: inline-block;
+  visibility: hidden;
+}
+
+.cal {
+  touch-action: pan-y;
+}
+.cal-weekdays,
+.cal-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.cal-weekday {
+  padding: 6px 0 8px;
+  color: var(--c-ink-3);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+.cal-weekday.is-sun {
+  color: var(--c-sun);
+}
+.cal-weekday.is-sat {
+  color: var(--c-sat);
+}
+.cal-week {
+  border-top: 1px solid var(--c-line);
+}
+.cal-cell,
+.cal-blank {
+  height: 86px;
+  min-width: 0;
+}
+.cal-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+  padding: 4px 2px 3px;
+  border-radius: 10px;
+  text-align: left;
+  transition: background-color 0.12s;
+}
+.cal-cell:hover {
+  background: var(--c-fill);
+}
+/* 칸 전체를 덮는 버튼: 칩 밖(날짜·빈 곳)을 누르면 그날 기록 목록 */
+.cal-cell-hit {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: 10px;
+}
+.cal-cell-hit:focus-visible {
+  outline: 3px solid rgba(35, 112, 205, 0.55);
+  outline-offset: -3px;
+}
+.cal-date-row,
+.cal-pencil {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+.cal-chips {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+.cal-chips > .cal-chip {
+  pointer-events: none;
+}
+.cal-date-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 22px;
+  padding: 0 1px;
+}
+.cal-date {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  color: var(--c-ink);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.cal-cell.is-sun .cal-date {
+  color: var(--c-sun);
+}
+.cal-cell.is-sat .cal-date {
+  color: var(--c-sat);
+}
+.cal-cell.is-today .cal-date {
+  background: var(--c-navy-900);
+  color: #fff;
+}
+.cal-more {
+  flex: none;
+  padding-right: 1px;
+  color: var(--c-ink-2);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.cal-pencil {
+  margin: auto auto 12px;
+  color: var(--c-ink-4);
+}
+.cal-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.cal-chip {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+  height: 18px;
+  padding: 0 3px 0 3px;
+  border-radius: 5px;
+  background: var(--team-tint);
+  text-align: left;
+  transition: transform 0.1s;
+}
+.cal-cell-hit:active ~ .cal-chips .cal-chip {
+  transform: scale(0.94);
+}
+.cal-chip-icon {
+  flex: none;
+}
+/* 칸이 아주 좁으면(작은 휴대폰·큰 글꼴) '분'을 줄여 숫자가 잘리지 않게 */
+.cal-cell {
+  container-type: inline-size;
+}
+@container (max-width: 50px) {
+  .cal-unit {
+    display: none;
+  }
+  .cal-chip {
+    gap: 2px;
+    padding: 0 2px;
+  }
+}
+.cal-chip-meta {
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 14px;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+.cal-chip-meta {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  color: var(--c-ink-2);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.cal-chip-meta .icon {
+  color: var(--c-ink-2);
+}
+/* 경기: 팀 색 대신 빨간 박스, 글자는 흰색 */
+.cal-chip--match {
+  padding-left: 2px;
+  background: var(--c-match);
+}
+
+.cal-chip--match .cal-chip-meta,
+.cal-chip--match .cal-chip-meta .icon,
+.cal-chip--match .res {
+  color: #fff;
+}
+.res {
+  font-weight: 800;
+}
+.res--win {
+  color: var(--c-win);
+}
+.res--loss {
+  color: var(--c-loss);
+}
+.res--draw {
+  color: var(--c-ink-3);
+}
+
+/* 좁은 칸에서는 경기 아이콘 + 승·패·무만, 넓어지면 점수도 */
+.cal-chip-score {
+  display: none;
+}
+@media (min-width: 480px) {
+  .cal-chip-score {
+    display: inline;
+  }
+}
+
+/* 태블릿: 칸이 넓어지면 기록 3개까지 */
+@media (min-width: 640px) {
+  .cal-cell,
+  .cal-blank {
+    height: 124px;
+  }
+  .cal-cell {
+    padding: 4px;
+  }
+  .cal-chip {
+    height: 22px;
+    gap: 5px;
+    padding: 0 6px 0 5px;
+  }
+  .cal-chip--match {
+    padding-left: 3px;
+  }
+}
+
+/* PC: 달력을 넓게 쓰고 칩을 한 줄로 */
+.app-column:has(.calendar-page) {
+  max-width: var(--page-max);
+}
+@media (min-width: 1024px) {
+  .app-column:has(.calendar-page) {
+    max-width: 980px;
+  }
+  .cal-cell,
+  .cal-blank {
+    height: 112px;
+  }
+  .cal-chip {
+    height: 24px;
+    gap: 6px;
+  }
+  .cal-chip-meta {
+    font-size: 12px;
+    line-height: 16px;
+  }
+}
+
+
+.month-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 14px;
+  padding: 14px 6px;
+  border-radius: 18px;
+  background: var(--c-fill);
+}
+.month-summary > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.month-summary dt {
+  color: var(--c-ink-3);
+  font-size: 12px;
+  font-weight: 600;
+}
+.month-summary dd {
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 머리 오른쪽 아이콘들 */
+.cal-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.cal-header-actions .icon-btn.is-on {
+  background: var(--c-fill);
+  color: var(--c-navy-900);
+}
+/* 팀 정보: 아이콘 + 팀 이름 */
+.team-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0 0 6px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--c-fill);
+  list-style: none;
+  animation: legend-in 0.16s ease-out;
+}
+.team-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  font-size: 14px;
+  font-weight: 700;
+}
+@keyframes legend-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .team-legend {
+    animation: none;
+  }
+}

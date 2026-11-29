@@ -1,0 +1,207 @@
+.dp-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.dp-field > .dp-panel {
+  align-self: stretch;
+}
+
+.color-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 44px);
+  gap: 12px 14px;
+}
+@media (min-width: 560px) {
+  .color-grid {
+    grid-template-columns: repeat(9, 44px);
+  }
+}
+.swatch {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--swatch);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+.swatch[aria-checked='true'] {
+  box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--c-navy-900);
+}
+
+.team-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.team-list-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 4px 4px 16px;
+  border-radius: 16px;
+  background: var(--c-fill);
+}
+.team-list-item.is-editing {
+  background: var(--c-navy-50);
+  box-shadow: inset 0 0 0 2px var(--c-navy-700);
+}
+.team-list-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+  min-height: 48px;
+  text-align: left;
+}
+.team-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.team-meta {
+  color: var(--c-ink-3);
+  font-size: 13px;
+}
+
+.team-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.team-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 68px;
+  padding: 10px 8px;
+  border-radius: 16px;
+  text-align: left;
+}
+.team-row:hover {
+  background: var(--c-fill);
+}
+.team-row-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.team-row-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.team-row-name > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.team-row-meta {
+  color: var(--c-ink-3);
+  font-size: 13px;
+}
+.tag {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--c-fill-strong);
+  color: var(--c-ink-2);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.team-presets {
+  margin-top: 2px;
+}
+
+/* 팀 모양 아이콘 선택 */
+.icon-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  gap: 8px;
+  max-width: 520px;
+}
+.icon-option {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 14px;
+  background: var(--c-fill);
+  transition: background-color 0.15s, box-shadow 0.15s;
+}
+.icon-option:hover {
+  background: var(--c-fill-strong);
+}
+.icon-option[aria-checked='true'] {
+  background: #fff;
+  box-shadow: inset 0 0 0 2.5px var(--c-navy-900);
+}
+.team-presets .chip {
+  gap: 6px;
+}
+
+.team-row-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--c-fill);
+}
+
+/* 달력에서 보일 모양 미리보기 */
+.team-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-ink-4);
+}
+.team-preview-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 7px 0 5px;
+  border-radius: 6px;
+  color: var(--c-ink);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+/* 도형·자연·동물은 이름 대신 간격으로 나눈다 */
+.icon-groups {
+  gap: 18px;
+}
+
+/* 숨긴 팀은 흐리게: '숨김' 글자 대신 */
+.team-rows--hidden .team-row-icon,
+.team-rows--hidden .team-row-name {
+  opacity: 0.5;
+}

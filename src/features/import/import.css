@@ -1,0 +1,325 @@
+/* 이전 기록 복원 */
+.import-team-chips,
+.import-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.import-section-title {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.import-teams {
+  margin: 8px 0 24px;
+}
+.import-teams .import-section-title {
+  margin-bottom: 10px;
+}
+.import-team-add {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 18px;
+  background: var(--c-fill);
+  color: var(--c-ink-2);
+}
+.import-team-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.import-team-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 18px;
+  background: var(--c-fill);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.import-calendar {
+  margin-bottom: 24px;
+}
+.import-calendar-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 0 14px;
+  border-radius: 16px;
+  background: var(--c-fill);
+  text-align: left;
+  transition: transform 0.12s, background 0.12s;
+}
+.import-calendar-btn:active {
+  transform: scale(0.985);
+  background: var(--c-fill-strong);
+}
+.import-calendar-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #fff;
+  color: #2370cd;
+}
+.import-calendar-label {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+.import-calendar-label b {
+  font-size: 16px;
+}
+.import-calendar-label small {
+  color: var(--c-ink-3);
+  font-size: 12px;
+}
+.import-calendar-chevron {
+  color: var(--c-ink-4);
+}
+.import-calendar-note {
+  margin-top: 10px;
+  color: var(--c-training);
+  font-size: 14px;
+  font-weight: 700;
+}
+.import-guide {
+  margin-top: 10px;
+  color: var(--c-ink-2);
+  font-size: 13px;
+}
+.import-guide summary {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  color: var(--c-ink-3);
+  font-weight: 700;
+  cursor: pointer;
+}
+.import-guide-title {
+  margin-top: 8px;
+  color: var(--c-ink);
+  font-weight: 700;
+}
+.import-guide-end {
+  margin-top: 10px;
+  color: var(--c-ink-3);
+  line-height: 1.5;
+}
+.import-guide ol {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding-left: 18px;
+  line-height: 1.5;
+}
+
+.import-format {
+  margin: 0 -16px 24px;
+  padding: 20px 16px;
+  background: var(--c-fill);
+}
+.import-example {
+  margin: 0 0 10px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--c-ink);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  word-break: keep-all;
+}
+.import-format-note {
+  color: var(--c-ink-3);
+  font-size: 13px;
+}
+
+.import-field {
+  position: relative;
+}
+.import-textarea {
+  min-height: 180px;
+  font-size: 15px;
+  line-height: 1.7;
+  white-space: pre;
+  overflow-x: auto;
+}
+.import-clear {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--c-fill-strong);
+  color: var(--c-ink-2);
+}
+
+/* 미리보기 */
+.import-preview {
+  margin-top: 28px;
+}
+.import-summary {
+  margin-bottom: 4px;
+}
+.import-preview-title {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.import-preview-title b {
+  color: var(--c-training);
+}
+.import-summary-sub {
+  margin-top: 4px;
+  color: var(--c-ink-3);
+  font-size: 13px;
+}
+.import-count-error {
+  color: var(--c-danger);
+  font-weight: 700;
+}
+.import-group {
+  margin-top: 20px;
+}
+.import-group-title {
+  margin-bottom: 4px;
+  color: var(--c-ink-3);
+  font-size: 13px;
+  font-weight: 700;
+}
+.import-rows {
+  display: grid;
+}
+.import-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--c-line);
+}
+.import-row:last-child {
+  border-bottom: 0;
+}
+.import-date {
+  display: flex;
+  flex-direction: column;
+  color: var(--c-ink);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.import-year {
+  color: var(--c-ink-3);
+  font-size: 11px;
+  font-weight: 600;
+}
+.import-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.import-line1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+}
+.import-team {
+  font-size: 15px;
+}
+.import-kind {
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: rgba(35, 112, 205, 0.1);
+  color: var(--c-training);
+  font-size: 12px;
+  font-weight: 700;
+}
+.import-kind--match {
+  background: var(--c-match);
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.import-minutes {
+  margin-left: auto;
+  color: var(--c-ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.import-detail {
+  color: var(--c-ink-3);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.import-lineno {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--c-fill);
+  color: var(--c-ink-3);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.import-reason {
+  color: var(--c-ink-2);
+  font-size: 14px;
+  font-weight: 700;
+}
+.import-row.is-error .import-reason {
+  color: var(--c-danger);
+}
+.import-original {
+  color: var(--c-ink-3);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.import-more {
+  padding-top: 8px;
+  color: var(--c-ink-3);
+  font-size: 13px;
+}
+
+/* 팀 이름 없는 하키 일정을 넣을 팀 */
+.import-fallback {
+  margin-top: 24px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--c-fill);
+}
+.import-fallback-title {
+  margin-bottom: 12px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.import-fallback-title b {
+  color: var(--c-training);
+}
+.import-fallback-teams {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.import-fallback-teams .chip:not([aria-checked='true']) {
+  background: #fff;
+}

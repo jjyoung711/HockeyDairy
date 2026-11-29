@@ -1,0 +1,361 @@
+import type { HockeyRecord, RecordInput, SkillId, SkillMinutes, Team } from '../../../domain/types';
+import { DATA_LIMITS } from '../../../domain/appDataSchema';
+import { TRAINING_SKILLS } from '../../../domain/trainingSkills';
+import { daysInMonth, isSupportedYear, pad2, type LocalDateKey } from '../../../utils/localDate';
+import { findSameName, normalizeName } from '../../../utils/text';
+
+/**
+ * 붙여 넣은 글을 한 줄에 기록 하나로 읽는다. (퀴즐렛 단어장 붙여 넣기처럼 너그럽게)
+ *
+ *   2026/11/1 블랙핑크
+ *   2026.11.3 퀸즈 1시간 30분 슈팅 스탑 메모
+ *   26-11-8 블랙핑크 경기 레드윙즈 3:2
+ *   11월 9일 볼트          ← 연도가 없으면 위 줄의 연도, 그것도 없으면 올해(미래면 작년)
+ *
+ * - 날짜와 팀 이름은 꼭 있어야 하고, 팀은 이미 등록된 팀만 받는다.
+ * - 시간을 안 적으면 팀 기본 시간.
+ * - '경기·시합·대회·vs'나 점수(3:2)가 있으면 경기, 아니면 훈련.
+ * - 훈련 항목 이름은 체크(0분)로, 나머지 글은 메모로.
+ * - 이미 달력에 있는 날·팀·종류는 건너뛴다.
+ * 오래된 브라우저를 위해 뒤쪽 확인(lookbehind) 정규식은 쓰지 않는다.
+ */
+
+export const IMPORT_MAX_LINES = 3000;
+
+export type ImportRow =
+  | { status: 'ready'; line: number; text: string; input: RecordInput; team: Team; note: string | null }
+  | { status: 'skipped'; line: number; text: string; reason: string }
+  | { status: 'error'; line: number; text: string; reason: string };
+
+export interface ImportParseResult {
+  rows: ImportRow[];
+  inputs: RecordInput[];
+  readyCount: number;
+  skippedCount: number;
+  errorCount: number;
+  /** 줄 수 제한을 넘어 뒤쪽은 읽지 않았음 */
+  truncated: boolean;
+  /** 팀 이름이 없어 fallbackTeam으로 넣는 줄 수 */
+  fallbackCount: number;
+}
+
+export interface ImportOptions {
+  teams: readonly Team[];
+  existing: readonly HockeyRecord[];
+  today: LocalDateKey;
+  /** 팀 이름 없이 '하키'·'아이스하키'만 적힌 줄을 넣을 팀 */
+  fallbackTeam?: Team | null;
+}
+
+/** 이름·항목 앞뒤에 올 수 있는 구분 문자 */
+const SEP = '\\s,，、|/·•;:：()（）\\[\\]{}<>~+&\\-–—=';
+const SEP_RE = new RegExp(`^[${SEP}.]+|[${SEP}.]+$`, 'gu');
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** 글자 사이 띄어쓰기를 무시하고 앞뒤가 구분 문자인 이름 */
+export function namePattern(name: string, suffix = ''): RegExp {
+  const chars = [...normalizeName(name)].filter((char) => !/\s/u.test(char)).map(escapeRegExp);
+  return new RegExp(`(^|[${SEP}])(${chars.join('\\s*')})${suffix}(?=$|[${SEP}])`, 'iu');
+}
+
+function clean(value: string): string {
+  return value.replace(/\s+/gu, ' ').replace(SEP_RE, '').trim();
+}
+
+/** 찾은 부분을 공백으로 바꿔 지운다 */
+function cut(text: string, start: number, end: number): string {
+  return `${text.slice(0, start)} ${text.slice(end)}`;
+}
+
+interface Found {
+  start: number;
+  end: number;
+  groups: string[];
+}
+
+function find(text: string, pattern: RegExp): Found | null {
+  const match = pattern.exec(text);
+  if (!match) return null;
+  const lead = match[1] ?? '';
+  return { start: match.index + lead.length, end: match.index + match[0].length, groups: match.slice(2) };
+}
+
+// ---------- 날짜 ----------
+
+const DATE_FULL = /(^|[^\d])(\d{4})\s*(?:[./-]|년)\s*(\d{1,2})\s*(?:[./-]|월)\s*(\d{1,2})(?!\d)(?:\s*일)?\.?/u;
+const DATE_COMPACT = /(^|[^\d])(20\d{2})(\d{2})(\d{2})(?!\d)/u;
+const DATE_SHORT_YEAR = /(^|[^\d:])(\d{2})[./-](\d{1,2})[./-](\d{1,2})(?![\d:])\.?/u;
+const DATE_NO_YEAR = /(^|[^\d:.])(\d{1,2})\s*(?:[./]|월)\s*(\d{1,2})(?!\d|\s*(?:시간|분)|:)(?:\s*일)?\.?/u;
+const WEEKDAY = new RegExp(`^\\s*[(（\\[]?\\s*[월화수목금토일](?:요일)?\\s*[)）\\]]?(?=$|[${SEP}])`, 'u');
+
+type DateHit = { ok: true; key: LocalDateKey; year: number; explicitYear: boolean; start: number; end: number } | { ok: false; reason: string };
+
+function findDate(text: string, carryYear: number | null, today: LocalDateKey): DateHit | null {
+  const todayYear = Number(today.slice(0, 4));
+  let hit: Found | null;
+  let year: number;
+  let month: number;
+  let day: number;
+  let explicitYear = true;
+  if ((hit = find(text, DATE_FULL) ?? find(text, DATE_COMPACT))) {
+    [year, month, day] = hit.groups.map(Number) as [number, number, number];
+  } else if ((hit = find(text, DATE_SHORT_YEAR))) {
+    const [yy, mm, dd] = hit.groups.map(Number) as [number, number, number];
+    [year, month, day] = [2000 + yy, mm, dd];
+  } else if ((hit = find(text, DATE_NO_YEAR))) {
+    [month, day] = hit.groups.map(Number) as [number, number];
+    explicitYear = false;
+    year = carryYear ?? todayYear;
+  } else {
+    return null;
+  }
+
+  const toKey = (y: number) => `${y}-${pad2(month)}-${pad2(day)}` as LocalDateKey;
+  if (!isSupportedYear(year) || month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) {
+    return { ok: false, reason: '없는 날짜예요' };
+  }
+  let key = toKey(year);
+  // 연도 없이 적은 날짜가 아직 안 왔다면 작년 기록으로 본다
+  if (!explicitYear && carryYear === null && key > today && day <= daysInMonth(year - 1, month)) {
+    year -= 1;
+    key = toKey(year);
+  }
+  if (key > today) return { ok: false, reason: '아직 오지 않은 날짜예요' };
+
+  let end = hit.end;
+  const weekday = WEEKDAY.exec(text.slice(end));
+  if (weekday) end += weekday[0].length;
+  return { ok: true, key, year, explicitYear, start: hit.start, end };
+}
+
+// ---------- 팀 ----------
+
+function findTeam(text: string, teams: readonly { team: Team; pattern: RegExp }[]): { team: Team; start: number; end: number } | null {
+  let best: { team: Team; start: number; end: number } | null = null;
+  for (const { team, pattern } of teams) {
+    const hit = find(text, pattern);
+    if (!hit) continue;
+    if (!best || hit.start < best.start || (hit.start === best.start && hit.end - hit.start > best.end - best.start)) {
+      best = { team, start: hit.start, end: hit.end };
+    }
+  }
+  return best;
+}
+
+// ---------- 시간·점수·종류·항목 ----------
+
+const HOURS = new RegExp(`(^|[${SEP}])(\\d{1,2}(?:\\.\\d+)?)\\s*시간(?:\\s*(\\d{1,2})\\s*분)?(?=$|[${SEP}])`, 'u');
+const MINUTES = new RegExp(`(^|[${SEP}])(\\d{1,4})\\s*분(?=$|[${SEP}])`, 'u');
+const SCORE = /(^|[^\d])(\d{1,3})\s*(?::|：|대)\s*(\d{1,3})(?!\d)/u;
+const MATCH_WORD = new RegExp(`(^|[${SEP}])(경기|시합|대회|친선전|연습경기)(?=$|[${SEP}])`, 'u');
+const VERSUS = new RegExp(`(^|[${SEP}])(vs\\.?)`, 'iu');
+
+/** 하키와 관련된 낱말 (팀 이름이 빠진 줄을 알아보는 데 쓴다) */
+export const HOCKEY_WORD = /하키|훈련|경기|시합|대회|연습|레슨|스케이팅|링크|hockey/iu;
+/** 팀 이름 없이도 하키 일정으로 보고 자동으로 넣는 낱말 */
+export const HOCKEY_CORE = /하키|hockey/iu;
+
+const FILLER_WORDS = new RegExp(`(^|[${SEP}])((?:아이스\\s*)?하키|(?:ice\\s*)?hockey|훈련|운동|연습|정기)(?=$|[${SEP}])`, 'giu');
+
+const SKILL_ALIASES: Partial<Record<SkillId, readonly string[]>> = {
+  puckHandling: ['스틱 핸들링'],
+  warmup: ['워밍업', '워밍 업'],
+  goalie: ['골키퍼'],
+  backSkating: ['백 스케이팅'],
+};
+
+const SKILL_PATTERNS: readonly { id: SkillId; pattern: RegExp; length: number }[] = TRAINING_SKILLS.flatMap((skill) =>
+  [skill.label, ...(SKILL_ALIASES[skill.id] ?? [])].map((name) => ({ id: skill.id, pattern: namePattern(name), length: name.replace(/\s/gu, '').length })),
+).sort((a, b) => b.length - a.length);
+
+function readMinutes(text: string): { minutes: number | null; rest: string; error?: string } {
+  const hours = find(text, HOURS);
+  if (hours) {
+    const total = Math.round(Number(hours.groups[0]) * 60 + Number(hours.groups[1] ?? 0));
+    return check(total, cut(text, hours.start, hours.end));
+  }
+  const minutes = find(text, MINUTES);
+  if (minutes) return check(Number(minutes.groups[0]), cut(text, minutes.start, minutes.end));
+  return { minutes: null, rest: text };
+
+  function check(total: number, rest: string) {
+    if (!Number.isFinite(total) || total < 1 || total > DATA_LIMITS.maxMinutes) return { minutes: null, rest, error: '시간은 1분부터 23시간 59분까지 적을 수 있어요' };
+    return { minutes: total, rest };
+  }
+}
+
+function readSkills(text: string): { skillMinutes: SkillMinutes; rest: string } {
+  const skillMinutes: SkillMinutes = {};
+  let rest = text;
+  for (const { id, pattern } of SKILL_PATTERNS) {
+    let hit = find(rest, pattern);
+    while (hit) {
+      skillMinutes[id] = 0;
+      rest = cut(rest, hit.start, hit.end);
+      hit = find(rest, pattern);
+    }
+  }
+  return { skillMinutes, rest };
+}
+
+function firstWord(text: string): string {
+  const word = clean(text).split(new RegExp(`[${SEP}]+`, 'u'))[0] ?? '';
+  return word.length > 12 ? `${word.slice(0, 12)}…` : word;
+}
+
+// ---------- 전체 ----------
+
+export function parseRecordText(text: string, options: ImportOptions): ImportParseResult {
+  const teamPatterns = options.teams.map((team) => ({ team, pattern: namePattern(team.name, '(?:\\s*팀)?') }));
+  const knownOpponents = [...new Set(options.existing.filter((record) => record.kind === 'match').map((record) => (record.kind === 'match' ? record.opponentName : '')))];
+  const existingKeys = new Set(options.existing.map((record) => `${record.date}|${record.teamId}|${record.kind}`));
+  const pastedKeys = new Set<string>();
+  const rows: ImportRow[] = [];
+  const inputs: RecordInput[] = [];
+  let carryYear: number | null = null;
+  let truncated = false;
+  let counted = 0;
+  let fallbackCount = 0;
+
+  const lines = text.normalize('NFC').split(/\r\n?|\n/u);
+  for (let index = 0; index < lines.length; index += 1) {
+    const raw = (lines[index] ?? '').replace(/\u00a0/gu, ' ').trim();
+    if (!raw) continue;
+    if (counted >= IMPORT_MAX_LINES) {
+      truncated = true;
+      break;
+    }
+    counted += 1;
+    const line = index + 1;
+    const error = (reason: string) => rows.push({ status: 'error', line, text: raw, reason });
+    // 글머리표·번호 목록 정리 ("- ", "• ", "1) ")
+    const body = raw.replace(/^(?:[-•·*▪◦–—]+\s*|\(?\d{1,4}[.)]\s+(?=\d))/u, '');
+
+    const date = findDate(body, carryYear, options.today);
+    if (!date) {
+      error('날짜를 찾지 못했어요');
+      continue;
+    }
+    if (!date.ok) {
+      error(date.reason);
+      continue;
+    }
+    if (date.explicitYear) carryYear = date.year;
+    let rest = cut(body, date.start, date.end);
+
+    const found = findTeam(rest, teamPatterns);
+    // 팀 이름 없이 '하키'·'아이스하키'만 있으면 고른 팀으로
+    const fallback = !found && options.fallbackTeam && HOCKEY_CORE.test(rest) ? options.fallbackTeam : null;
+    if (!found && !fallback) {
+      const word = firstWord(rest);
+      error(word && !HOCKEY_WORD.test(word) ? `등록된 팀이 아니에요 · ${word}` : '팀 이름이 없어요');
+      continue;
+    }
+    const team = found?.team ?? (fallback as Team);
+    if (found) rest = cut(rest, found.start, found.end);
+
+    const time = readMinutes(rest);
+    if (time.error) {
+      error(time.error);
+      continue;
+    }
+    rest = time.rest;
+    const totalMinutes = time.minutes ?? team.defaultMinutes;
+    const notes: string[] = [];
+    if (fallback) notes.push('팀 이름 없는 하키 일정');
+    // 위 줄 연도를 따른 건 그대로 두고, 연도를 짐작했을 때만 알린다
+    if (!date.explicitYear && carryYear === null) notes.push(`${date.year}년으로 읽었어요`);
+
+    const matchWord = find(rest, MATCH_WORD);
+    const versus = find(rest, VERSUS);
+    let score = find(rest, SCORE);
+    // 경기라는 말 없이 19:30처럼 적힌 건 시각으로 보고 메모에 남긴다
+    if (score && !matchWord && !versus && (score.groups[1] ?? '').length === 2) score = null;
+    let input: RecordInput;
+
+    if (score || matchWord || versus) {
+      if (!score) {
+        error('경기는 점수가 있어야 해요 (예: 경기 레드윙즈 3:2)');
+        continue;
+      }
+      const myScore = Number(score.groups[0]);
+      const opponentScore = Number(score.groups[1]);
+      if (myScore > DATA_LIMITS.maxScore || opponentScore > DATA_LIMITS.maxScore) {
+        error(`점수는 ${DATA_LIMITS.maxScore}점까지 적을 수 있어요`);
+        continue;
+      }
+      // 점수 앞(경기/vs 뒤)이 상대 팀, 비어 있으면 점수 바로 뒤 첫 낱말
+      let before = rest.slice(0, score.start);
+      let after = rest.slice(score.end);
+      for (const pattern of [MATCH_WORD, VERSUS]) {
+        let hit = find(before, pattern);
+        while (hit) {
+          before = cut(before, hit.start, hit.end);
+          hit = find(before, pattern);
+        }
+        hit = find(after, pattern);
+        while (hit) {
+          after = cut(after, hit.start, hit.end);
+          hit = find(after, pattern);
+        }
+      }
+      let opponent = clean(before);
+      let memo = clean(after);
+      if (!opponent && memo) {
+        // 점수 뒤에 적었으면: 예전에 만난 상대 이름(띄어쓰기 무시)이 앞에 있으면 그 이름, 아니면 첫 낱말
+        const known = knownOpponents.map((name) => ({ name, hit: find(memo, namePattern(name)) })).find((item) => item.hit && item.hit.start === 0);
+        if (known?.hit) {
+          opponent = known.name;
+          memo = clean(memo.slice(known.hit.end));
+        } else {
+          const [head = '', ...tail] = memo.split(/\s+/u);
+          opponent = clean(head);
+          memo = clean(tail.join(' '));
+        }
+      }
+      if (!opponent) {
+        error('상대 팀 이름이 없어요 (예: 경기 레드윙즈 3:2)');
+        continue;
+      }
+      if (opponent.length > DATA_LIMITS.opponentName) {
+        error(`상대 팀 이름은 ${DATA_LIMITS.opponentName}자까지예요`);
+        continue;
+      }
+      const opponentName = findSameName(knownOpponents, opponent) ?? normalizeName(opponent);
+      if (!knownOpponents.includes(opponentName)) knownOpponents.push(opponentName);
+      input = { kind: 'match', date: date.key, teamId: team.id, totalMinutes, memo: memo.slice(0, DATA_LIMITS.memo), opponentName, myScore, opponentScore };
+    } else {
+      // 달력 제목에 흔한 '하키 훈련', '정기 운동' 같은 말은 메모로 남기지 않는다
+      rest = rest.replace(FILLER_WORDS, '$1');
+      const skills = readSkills(rest);
+      input = { kind: 'training', date: date.key, teamId: team.id, totalMinutes, memo: clean(skills.rest).slice(0, DATA_LIMITS.memo), skillMinutes: skills.skillMinutes };
+    }
+
+    const key = `${input.date}|${input.teamId}|${input.kind}`;
+    if (existingKeys.has(key)) {
+      rows.push({ status: 'skipped', line, text: raw, reason: '이미 달력에 있어요' });
+      continue;
+    }
+    if (pastedKeys.has(key)) {
+      rows.push({ status: 'skipped', line, text: raw, reason: '위에 같은 날·같은 팀 기록이 있어요' });
+      continue;
+    }
+    pastedKeys.add(key);
+    inputs.push(input);
+    if (fallback) fallbackCount += 1;
+    rows.push({ status: 'ready', line, text: raw, input, team, note: notes.length > 0 ? notes.join(' · ') : null });
+  }
+
+  return {
+    rows,
+    inputs,
+    readyCount: inputs.length,
+    skippedCount: rows.filter((row) => row.status === 'skipped').length,
+    errorCount: rows.filter((row) => row.status === 'error').length,
+    truncated,
+    fallbackCount,
+  };
+}

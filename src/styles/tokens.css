@@ -1,0 +1,66 @@
+/*
+VOICE   코치의 링크 노트: 조용한 화면, 기록(시간·점수·팀 색)만 또렷하게
+IDEA    선과 상자 대신 여백과 글자 굵기로 나누고, 묶음은 옅은 회색 면 하나로 표시
+PICTURE 팀 색 칩으로 채워지는 달력, 그 아래로 이어지는 한 해 리포트
+COLOUR  흰 바탕, 옅은 회색 면(#f3f5f8), 짙은 네이비 #13294b가 주요 동작, 훈련 파랑·경기 빨강은 데이터에만
+TYPE    한국어 시스템 산세리프, 큰 숫자는 굵게, 열 맞춤 숫자만 고정폭
+LAYOUT  모바일 한 열(최대 640px), 아래에서 올라오는 시트, 넓은 화면에서는 가운데 대화상자
+*/
+:root {
+  color-scheme: light;
+
+  --c-navy-950: #0c1b33;
+  --c-navy-900: #13294b;
+  --c-navy-800: #1d3864;
+  --c-navy-700: #2c4a7c;
+  --c-navy-200: #c9d4e6;
+  --c-navy-100: #e3e9f3;
+  --c-navy-50: #f1f4f9;
+
+  --c-bg: #ffffff;
+  --c-surface: #ffffff;
+  --c-ink: #191f28;
+  --c-ink-2: #4e5968;
+  --c-ink-3: #8b95a1;
+  --c-ink-4: #b0b8c1;
+  --c-line: #eef1f4;
+  /* 묶음을 나타내는 옅은 면 (테두리 대신) */
+  --c-fill: #f3f5f8;
+  --c-fill-strong: #e8ecf1;
+  --c-line-strong: #dde2e8;
+
+  --c-sun: #d33a3a;
+  --c-sat: #2563eb;
+  --c-win: #13294b;
+  --c-loss: #d33a3a;
+  --c-draw: #8a93a3;
+  --c-danger: #c62f2f;
+  /* 경기 표시·그래프 (흰 글자 대비 5.1:1) */
+  --c-match: #cf2e2e;
+  /* 그래프의 훈련 시간 (경기 빨강과 색각 이상 기준까지 구분 확인) */
+  --c-training: #2370cd;
+  --c-danger-bg: #fdeeee;
+  --c-warning-bg: #fff6e0;
+  --c-warning-ink: #7a4b00;
+
+  --font-sans: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic",
+    system-ui, sans-serif;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+
+  --tap: 44px;
+  --page-max: 640px;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --shadow-1: 0 1px 2px rgba(15, 26, 46, 0.04), 0 2px 10px rgba(15, 26, 46, 0.05);
+  --shadow-pop: 0 10px 30px rgba(15, 26, 46, 0.12), 0 0 0 1px rgba(15, 26, 46, 0.04);
+  --shadow-2: 0 12px 32px rgba(15, 26, 46, 0.16);
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}

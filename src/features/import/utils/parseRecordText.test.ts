@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest';
+import type { HockeyRecord, Team } from '../../../domain/types';
+import { parseRecordText } from './parseRecordText';
+
+const stamp = '2026-01-01T00:00:00.000Z';
+const teams: Team[] = [
+  { id: 'bp', name: '블랙핑크', color: '#ee7fac', icon: 'heart', defaultMinutes: 90, active: true, createdAt: stamp },
+  { id: 'qu', name: '퀸즈', color: '#6a4ce2', icon: 'crown', defaultMinutes: 60, active: true, createdAt: stamp },
+  { id: 'wb', name: '화이트 베어스', color: '#257de0', icon: 'bear', defaultMinutes: 120, active: false, createdAt: stamp },
+];
+const existing: HockeyRecord[] = [
+  { id: 'r1', kind: 'training', date: '2026-10-01', teamId: 'bp', totalMinutes: 90, memo: '', skillMinutes: {}, createdAt: stamp, updatedAt: stamp },
+  { id: 'r2', kind: 'match', date: '2026-10-02', teamId: 'bp', totalMinutes: 60, memo: '', opponentName: '레드윙즈', myScore: 1, opponentScore: 0, createdAt: stamp, updatedAt: stamp },
+];
+const parse = (text: string) => parseRecordText(text, { teams, existing, today: '2026-11-27' });
+
+describe('이전 기록 붙여 넣기', () => {
+  it('날짜 + 팀만 있으면 팀 기본 시간의 훈련으로', () => {
+    const result = parse('2026/11/1 블랙핑크\n2026/11/3 퀸즈');
+    expect(result.readyCount).toBe(2);
+    expect(result.inputs).toEqual([
+      { kind: 'training', date: '2026-11-01', teamId: 'bp', totalMinutes: 90, memo: '', skillMinutes: {} },
+      { kind: 'training', date: '2026-11-03', teamId: 'qu', totalMinutes: 60, memo: '', skillMinutes: {} },
+    ]);
+  });
+
+  it('여러 날짜 모양, 요일, 글머리표, 띄어쓰기·대소문자·팀 접미사를 너그럽게 읽는다', () => {
+    const result = parse(
+      [
+        '2025.3.1. (토) 블랙핑크',
+        '- 2025-03-02 퀸즈팀',
+        '2025년 3월 4일 화이트베어스',
+        '25/3/5\t블랙 핑크',
+        '20250306 퀸즈',
+        '3월 7일 블랙핑크',
+        '블랙핑크 2025/3/8',
+      ].join('\n'),
+    );
+    expect(result.errorCount).toBe(0);
+    expect(result.inputs.map((input) => [input.date, input.teamId])).toEqual([
+      ['2025-03-01', 'bp'],
+      ['2025-03-02', 'qu'],
+      ['2025-03-04', 'wb'],
+      ['2025-03-05', 'bp'],
+      ['2025-03-06', 'qu'],
+      ['2025-03-07', 'bp'], // 연도가 없으면 위 줄 연도
+      ['2025-03-08', 'bp'],
+    ]);
+  });
+
+  it('연도가 없고 위에도 연도가 없으면 올해, 아직 안 온 날이면 작년', () => {
+    const result = parse('11/2 블랙핑크\n12/20 퀸즈');
+    expect(result.inputs.map((input) => input.date)).toEqual(['2026-11-02', '2025-12-20']);
+    const rows = result.rows.filter((row) => row.status === 'ready');
+    expect(rows[1]?.status === 'ready' ? rows[1].note : null).toBe('2025년으로 읽었어요');
+  });
+
+  it('시간·훈련 항목·메모', () => {
+    const [input] = parse('2026/11/5 블랙핑크 1시간 30분 슈팅, 퍽핸들링 / 백 스케이팅 첫 날 힘들었음').inputs;
+    expect(input).toEqual({
+      kind: 'training',
+      date: '2026-11-05',
+      teamId: 'bp',
+      totalMinutes: 90,
+      memo: '첫 날 힘들었음',
+      skillMinutes: { shooting: 0, puckHandling: 0, backSkating: 0 },
+    });
+    expect(parse('2026/11/6 퀸즈 45분 스케이팅').inputs[0]).toMatchObject({ totalMinutes: 45, skillMinutes: { skating: 0 } });
+    expect(parse('2026/11/6 퀸즈 1.5시간').inputs[0]).toMatchObject({ totalMinutes: 90 });
+    expect(parse('2026/11/7 퀸즈 스타트 피벗 보드플레이 페이스오프 오프아이스 체력훈련 모학').inputs[0]).toMatchObject({
+      memo: '',
+      skillMinutes: { start: 0, pivot: 0, boardPlay: 0, faceoff: 0, offIce: 0, conditioning: 0, mohak: 0 },
+    });
+  });
+
+  it('경기: 점수와 상대 팀, 예전 상대 이름에 맞춘다', () => {
+    const result = parse('2026/11/8 블랙핑크 경기 레드윙즈 3:2 역전승\n2026/11/9 퀸즈 vs 블루샤크 1대4\n2026/11/10 블랙핑크 2:2 레드 윙즈');
+    expect(result.inputs).toEqual([
+      { kind: 'match', date: '2026-11-08', teamId: 'bp', totalMinutes: 90, memo: '역전승', opponentName: '레드윙즈', myScore: 3, opponentScore: 2 },
+      { kind: 'match', date: '2026-11-09', teamId: 'qu', totalMinutes: 60, memo: '', opponentName: '블루샤크', myScore: 1, opponentScore: 4 },
+      { kind: 'match', date: '2026-11-10', teamId: 'bp', totalMinutes: 90, memo: '', opponentName: '레드윙즈', myScore: 2, opponentScore: 2 },
+    ]);
+  });
+
+  it('틀린 줄은 이유와 함께 건너뛰고, 있는 기록·겹친 줄은 넣지 않는다', () => {
+    const result = parse(
+      ['날짜 팀', '2026/13/1 블랙핑크', '2026/12/25 블랙핑크', '2026/11/1 볼트', '2026/11/1', '2026/11/2 블랙핑크 경기 레드윙즈', '2026/10/1 블랙핑크', '2026/11/4 퀸즈', '2026/11/4 퀸즈', '2026/10/2 블랙핑크 경기 레드윙즈 2:0'].join('\n'),
+    );
+    const reasons = result.rows.map((row) => (row.status === 'ready' ? 'ready' : row.reason));
+    expect(reasons).toEqual([
+      '날짜를 찾지 못했어요',
+      '없는 날짜예요',
+      '아직 오지 않은 날짜예요',
+      '등록된 팀이 아니에요 · 볼트',
+      '팀 이름이 없어요',
+      '경기는 점수가 있어야 해요 (예: 경기 레드윙즈 3:2)',
+      '이미 달력에 있어요',
+      'ready',
+      '위에 같은 날·같은 팀 기록이 있어요',
+      '이미 달력에 있어요',
+    ]);
+    expect(result).toMatchObject({ readyCount: 1, skippedCount: 3, errorCount: 6 });
+    expect(result.rows[1]?.line).toBe(2);
+  });
+
+  it('경기라는 말 없는 19:30은 시각으로 보고 메모에 남긴다', () => {
+    expect(parse('2026/11/11 블랙핑크 19:30').inputs[0]).toMatchObject({ kind: 'training', memo: '19:30' });
+    expect(parse('2026/11/12 블랙핑크 3:2 아이스킹즈 첫 승').inputs[0]).toMatchObject({ kind: 'match', opponentName: '아이스킹즈', memo: '첫 승' });
+  });
+});

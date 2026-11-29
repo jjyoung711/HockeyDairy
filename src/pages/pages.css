@@ -1,0 +1,304 @@
+.page {
+  min-height: 100%;
+}
+
+/* 시작 화면 */
+.splash {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+}
+
+/* 시작 화면 그림: 선수는 왼쪽, 글씨는 오른쪽에서 빠르게 들어와 느려지며 제자리에 모인다. */
+.splash-art {
+  position: relative;
+  width: min(86vw, 440px, calc(72vh * 1068 / 1032));
+  aspect-ratio: 1068 / 1032;
+  overflow: visible;
+}
+.splash-art img {
+  position: absolute;
+  display: block;
+  -webkit-user-drag: none;
+  user-select: none;
+  visibility: hidden;
+}
+.splash-art-player {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.splash-art.is-ready img {
+  visibility: visible;
+  animation-duration: 0.6s;
+  animation-timing-function: cubic-bezier(0.5, 0, 0.1, 1);
+  animation-fill-mode: both;
+}
+.splash-art.is-ready .splash-art-player {
+  animation-name: splash-in-left;
+}
+.splash-art.is-ready .splash-art-title {
+  animation-name: splash-in-right;
+  animation-delay: 0.04s;
+}
+@keyframes splash-in-left {
+  0% {
+    transform: translateX(-95vw) skewX(-14deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes splash-in-right {
+  0% {
+    transform: translateX(50vw) skewX(14deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash-art.is-ready img {
+    animation: splash-fade 0.2s ease-out both;
+  }
+}
+@keyframes splash-fade {
+  from {
+    opacity: 0;
+  }
+}
+.route-loading {
+  min-height: 60vh;
+}
+
+/* 최초 등록 */
+.onboarding-page {
+  display: flex;
+  flex-direction: column;
+  padding-top: calc(var(--page-safe-top) + 28px);
+}
+.onboarding-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 28px;
+}
+.onboarding-top-left {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.step {
+  color: var(--c-ink-3);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.onboarding-title {
+  margin-bottom: 8px;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: -0.03em;
+}
+.onboarding-lead {
+  margin-bottom: 28px;
+  color: var(--c-ink-2);
+  font-size: 15px;
+}
+.onboarding-links {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 36px;
+}
+.onboarding-links .link-btn {
+  align-self: center;
+  color: var(--c-ink-2);
+  font-weight: 600;
+}
+.form-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 24px;
+}
+.onboarding-card {
+  padding: 4px 0 0;
+}
+.onboarding-card-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 22px;
+}
+.onboarding-card-actions > .btn {
+  flex: 1 1 0;
+}
+.sticky-actions {
+  position: sticky;
+  bottom: 0;
+  margin: 24px -16px 0;
+  padding: 14px 16px calc(10px + var(--safe-bottom));
+  background: linear-gradient(rgba(255, 255, 255, 0), var(--c-bg) 28%);
+  /* 투명한 윗부분이 뒤에 비치는 버튼(예: '팀 추가')의 탭을 가로채지 않게 */
+  pointer-events: none;
+}
+.sticky-actions > * {
+  pointer-events: auto;
+}
+
+/* 설정 */
+.settings-profile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  margin: 8px 0 20px;
+  padding: 18px;
+  border-radius: 20px;
+  background: var(--c-fill);
+  text-align: left;
+  transition: transform 0.12s, background 0.12s;
+}
+.settings-profile:active {
+  transform: scale(0.985);
+  background: var(--c-fill-strong);
+}
+.settings-edit {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--c-navy-900);
+}
+.menu-team-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.menu-team-icons small {
+  color: var(--c-ink-3);
+  font-size: 13px;
+  font-weight: 700;
+}
+.settings-name {
+  font-size: 20px;
+  font-weight: 800;
+}
+
+
+/* 데이터 관리 */
+.stack-8 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.stack-16 {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.status-line {
+  margin-top: 12px;
+}
+.paste-restore {
+  margin-top: 12px;
+}
+.paste-restore summary {
+  min-height: 40px;
+  padding: 8px 0;
+  color: var(--c-navy-800);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.paste-restore[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.paste-restore .btn {
+  align-self: flex-start;
+}
+.error-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.restore-preview {
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--c-navy-50);
+}
+.restore-preview-title {
+  overflow: hidden;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.restore-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  margin: 0 0 12px;
+}
+.restore-summary dt {
+  color: var(--c-ink-3);
+  font-size: 12px;
+  font-weight: 700;
+}
+.restore-summary dd {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.not-found {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 70vh;
+}
+
+/* 진행 점 */
+.step-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.step-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--c-line-strong);
+  transition: width 0.2s;
+}
+.step-dot.is-done {
+  background: var(--c-navy-200);
+}
+.step-dot.is-current {
+  width: 18px;
+  background: var(--c-navy-900);
+}
+.link-btn--icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+
+/* 앱 아이콘 (홈 화면 아이콘과 같은 그림) */
+.app-icon {
+  display: block;
+  border-radius: 12px;
+}
