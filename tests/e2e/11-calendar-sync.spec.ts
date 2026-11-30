@@ -114,3 +114,24 @@ test('캘린더 제목에 "블랙핑크 트리걸스 3:0"처럼 점수를 나중
   expect(data.records).toHaveLength(1);
   expect(data.records[0]).toMatchObject({ kind: 'match', totalMinutes: 60, opponentName: '트리걸스', myScore: 3, opponentScore: 0 });
 });
+
+test('예전에 잘못 들어온 교회 예배 기록은 캘린더 연결 화면에서 한 번에 지운다', async ({ page }) => {
+  const church = { id: 'church', kind: 'match', date: '2025-11-09', teamId: 'team-a', totalMinutes: 60, memo: '예배 주일', opponentName: '상대 미정', myScore: null, opponentScore: null, createdAt: '2025-11-30T00:00:00.000Z', updatedAt: '2025-11-30T00:00:00.000Z' };
+  await seed(page, appData([church, training('2025-11-08', 'team-a', 90)]));
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'hockey-journal:calendar-feed',
+      JSON.stringify({ url: 'https://calendar.google.com/calendar/ical/a/private-b/basic.ics', seen: [], events: { 'x@2025-11-09': { line: '2025/11/9 주일 예배 1시간' } }, lastSync: null, lastAttempt: '2999-01-01T00:00:00.000Z', lastError: null }),
+    ),
+  );
+  await page.goto('/settings/calendar');
+  const stale = page.getByTestId('sync-stale');
+  await expect(stale).toContainText('하키가 아닌 일정에서 들어온 기록 1개');
+  await expect(stale).toContainText('2025.11.09 예배 주일');
+  await stale.getByRole('button', { name: '1개 지우기' }).click();
+  await page.getByRole('button', { name: '지우기', exact: true }).click();
+  await expect(page.getByText('하키가 아닌 기록 1개를 지웠어요')).toBeVisible();
+  await expect(stale).toHaveCount(0);
+  const data = await readData(page);
+  expect(data.records.map((record) => record.date)).toEqual(['2025-11-08']);
+});

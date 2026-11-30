@@ -1,7 +1,7 @@
 import type { Team } from '../../../domain/types';
 import { daysInMonth, pad2, type LocalDateKey } from '../../../utils/localDate';
 import { MATCH_DEFAULT_MINUTES } from '../../../domain/recordKinds';
-import { HOCKEY_CORE, looksLikeMatch, MATCH_HINT, namePattern } from './parseRecordText';
+import { looksLikeMatch, namePattern } from './parseRecordText';
 import { isZip, unzip } from './unzip';
 
 /**
@@ -71,6 +71,21 @@ export interface CalendarLinesResult {
 const MAX_OCCURRENCES = 4000;
 /** 다른 운동의 경기·대회는 하키로 보지 않는다 */
 const OTHER_SPORT = /축구|풋살|야구|농구|배구|테니스|골프|배드민턴|볼링|수영|탁구|마라톤|러닝|요가|필라테스|스키|보드|e스포츠|롤|lol/iu;
+/** 하키가 아닌 훈련·경기·대회 (헬스 PT, 예비군 훈련, 교회 일정…) */
+const NOT_HOCKEY = /\bPT\b|헬스|크로스핏|예비군|민방위|소방|대피|교회|예배|성경|찬양|기도|수련회|성당|미사|법회/iu;
+/**
+ * 캘린더에서 하키 일정으로 보는 말. 이 말이나 등록된 팀 이름이 있는 일정만 가져온다.
+ * 하키·아이스하키·하키 훈련·하키 게임·한돈배, 그리고 훈련·경기·대회 (다른 운동·교회·예비군 같은 말이 같이 있으면 뺀다)
+ */
+const CALENDAR_HOCKEY = /하키|hockey|한돈배/iu;
+const CALENDAR_GENERIC = /(?:훈련|경기|대회)(?![가-힣])/u;
+
+/** 일정 제목이 하키 일정인지 (팀 이름 또는 정해 둔 말) */
+export function isHockeyTitle(title: string, teams: readonly Pick<Team, 'name'>[]): boolean {
+  if (teams.some((team) => namePattern(team.name, '(?:\\s*팀)?').test(title))) return true;
+  if (CALENDAR_HOCKEY.test(title)) return true;
+  return CALENDAR_GENERIC.test(title) && !OTHER_SPORT.test(title) && !NOT_HOCKEY.test(title);
+}
 
 // ---------- 파일 ----------
 
@@ -340,8 +355,8 @@ export function calendarToLines(files: readonly CalendarFile[], options: { teams
       }
       const summary = event.summary;
       const ownTeam = findTeam(summary);
-      // 팀 이름이 없어도 하키·경기·대회(○○배·리그·컵) 일정은 하키로 본다
-      const hockey = ownTeam !== null || calendarTeam !== null || HOCKEY_CORE.test(summary) || (MATCH_HINT.test(summary) && !OTHER_SPORT.test(summary));
+      // 팀 이름이 없으면 하키·아이스하키·한돈배·훈련·경기·대회가 있는 일정만 (교회 예배·헬스 PT 같은 건 뺀다)
+      const hockey = ownTeam !== null || calendarTeam !== null || isHockeyTitle(summary, []);
       if (!hockey) {
         ignored += 1;
         continue;

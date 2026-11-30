@@ -48,6 +48,21 @@ describe('구글 캘린더 내보내기 파일', () => {
     expect(withFallback.inputs.find((input) => input.date === '2025-04-10')).toMatchObject({ teamId: 'qu', totalMinutes: 90, memo: '레슨' });
   });
 
+  it('팀 이름이 없으면 하키·아이스하키·한돈배·훈련·경기·대회만 고르고, 교회·예비군·다른 운동은 뺀다', () => {
+    const titles = ['주일 예배', '수요 예배', '청년부 수련회', '예비군 훈련', 'PT 훈련', '경기도 여행', '찬양 대회', '회장배', '블랙핑크 예배 후 모임', '하키 게임', '하키 훈련', '훈련', '대회', '경기 vs 볼트 2:10', '퀸즈 연습'];
+    const ics = ['BEGIN:VCALENDAR', ...titles.flatMap((title, index) => ['BEGIN:VEVENT', `UID:e${index}`, `DTSTART;VALUE=DATE:202501${String(index + 10)}`, `SUMMARY:${title}`, 'END:VEVENT']), 'END:VCALENDAR'].join('\n');
+    const result = calendarToLines([{ name: 'a.ics', text: ics }], { teams, today });
+    expect(result.rows.map((row) => row.line.replace(/^\S+ /u, ''))).toEqual([
+      '블랙핑크 예배 후 모임 1시간 30분',
+      '하키 게임 1시간',
+      '하키 훈련 1시간 30분',
+      '훈련 1시간 30분',
+      '대회 1시간',
+      '경기 vs 볼트 2:10 1시간',
+      '퀸즈 연습 1시간 30분',
+    ]);
+  });
+
   it('등록된 팀 이름이나 하키·아이스하키가 있는 일정만 고른다 (경기·대회·○○배는 넣고, 축구 경기·야구 대회·PT 훈련·장보기는 뺀다)', async () => {
     const ics = [
       'BEGIN:VCALENDAR',

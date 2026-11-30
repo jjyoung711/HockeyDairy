@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Button } from '../components/ui/Button';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { Icon } from '../components/ui/Icon';
 import { PageHeader } from '../components/ui/PageHeader';
 import { useToast } from '../components/ui/Toast';
@@ -12,6 +13,7 @@ import {
   normalizeFeedUrl,
   planFeedSync,
   readFeed,
+  staleFeedRecords,
   writeFeed,
   type CalendarFeed,
   type FeedSyncPlan,
@@ -60,7 +62,7 @@ function whenText(iso: string): string {
  */
 export function CalendarSyncPage() {
   useParamlessRoute(routeBuilders.calendarSync());
-  const { data } = useHockeyData();
+  const { data, actions } = useHockeyData();
   const navigate = useNavigate();
   const goUp = useNavigateUp();
   const toast = useToast();
@@ -71,6 +73,17 @@ export function CalendarSyncPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'connect' | 'sync' | 'past' | null>(null);
   const [found, setFound] = useState<{ url: string; plan: FeedSyncPlan } | null>(null);
+  // 예전 규칙으로 들어온 하키 아닌 일정(교회 예배 등)
+  const stale = useMemo(() => (feed ? staleFeedRecords(feed, data) : []), [feed, data]);
+  const [cleanOpen, setCleanOpen] = useState(false);
+  const [cleaning, setCleaning] = useState(false);
+  const clean = async () => {
+    setCleaning(true);
+    const result = await actions.deleteRecords(stale.map((record) => record.id));
+    setCleaning(false);
+    setCleanOpen(false);
+    toast.show(result.ok ? `하키가 아닌 기록 ${result.value}개를 지웠어요` : result.error, result.ok ? undefined : { tone: 'error' });
+  };
 
   const connect = async () => {
     const checked = normalizeFeedUrl(address);
@@ -167,6 +180,24 @@ export function CalendarSyncPage() {
               </p>
             </div>
           </div>
+          {stale.length > 0 ? (
+            <div className="sync-stale" data-testid="sync-stale">
+              <p className="sync-stale-title">
+                하키가 아닌 일정에서 들어온 기록 <b>{stale.length}</b>개
+              </p>
+              <ul className="sync-stale-list">
+                {stale.slice(0, 5).map((record) => (
+                  <li key={record.id}>
+                    {record.date.replace(/-/g, '.')} {record.memo || (record.kind === 'match' ? '경기' : '훈련')}
+                  </li>
+                ))}
+                {stale.length > 5 ? <li>외 {stale.length - 5}개</li> : null}
+              </ul>
+              <Button block variant="danger" onClick={() => setCleanOpen(true)}>
+                {stale.length}개 지우기
+              </Button>
+            </div>
+          ) : null}
           <div className="sync-actions">
             <Button block icon={<Icon name="refresh" size={20} />} busy={busy === 'sync'} disabled={busy !== null} onClick={() => void checkNow()}>
               지금 확인
@@ -178,6 +209,16 @@ export function CalendarSyncPage() {
               연결 끊기
             </Button>
           </div>
+          <ConfirmDialog
+            open={cleanOpen}
+            title={`기록 ${stale.length}개를 지울까요?`}
+            message="하키가 아닌 일정(교회 예배 등)에서 잘못 들어온 기록이에요. 지우면 되돌릴 수 없어요."
+            confirmLabel="지우기"
+            tone="danger"
+            busy={cleaning}
+            onCancel={() => setCleanOpen(false)}
+            onConfirm={clean}
+          />
         </section>
       ) : found ? (
         <section className="sync-card section" data-testid="sync-found">
@@ -245,6 +286,11 @@ export function CalendarSyncPage() {
               <li>캘린더 앱 → 아래쪽 캘린더 → 하키 캘린더 옆 ⓘ</li>
               <li>공개 캘린더 켜기 → 링크 공유 → 복사</li>
               <li>공개 캘린더가 안 보이면 구글 캘린더예요 → 위 구글 방법으로</li>
+            </ol>
+            <p className="import-guide-title">가져오는 일정</p>
+            <ol>
+              <li>내 팀 이름, 하키·아이스하키·한돈배, 훈련·경기·대회가 들어간 일정만</li>
+              <li>다른 운동·교회·예비군 일정은 훈련·경기라고 적혀 있어도 빼요</li>
             </ol>
             <p className="import-guide-title">일정 제목 적는 법</p>
             <ol>

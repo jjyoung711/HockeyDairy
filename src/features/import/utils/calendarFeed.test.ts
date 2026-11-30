@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HockeyRecord, RecordInput, Team } from '../../../domain/types';
-import { feedDue, normalizeFeedUrl, planFeedSync, type CalendarFeed } from './calendarFeed';
+import { feedDue, normalizeFeedUrl, planFeedSync, staleFeedRecords, type CalendarFeed } from './calendarFeed';
 
 const teams = [{ id: 'team-a', name: '블랙핑크', color: '#ee7fac', icon: 'heart', defaultMinutes: 120, active: true, createdAt: '' } as Team];
 
@@ -115,6 +115,22 @@ describe('캘린더 자동 연결', () => {
     const plan = planFeedSync(ics([['20261120', '블랙핑크 훈련']]), { teams, records: [] }, { seen: ['2026/11/20 블랙핑크 훈련 1시간 30분'], events: {} }, '2026-11-30');
     expect(plan.freshLines).toEqual([]);
     expect(Object.keys(plan.events)).toHaveLength(1);
+  });
+
+  it('예전 규칙으로 들어온 교회 예배 기록을 찾아 준다 (손대지 않은 것만, 하키 기록은 그대로)', () => {
+    const records = [
+      { id: 'church-1', kind: 'match', date: '2026-11-22', teamId: 'undecided', totalMinutes: 60, memo: '예배 주일', opponentName: '상대 미정', myScore: null, opponentScore: null, createdAt: 'a', updatedAt: 'a' },
+      { id: 'church-2', kind: 'match', date: '2026-11-25', teamId: 'undecided', totalMinutes: 60, memo: '예배 수요', opponentName: '상대 미정', myScore: null, opponentScore: null, createdAt: 'b', updatedAt: 'b' },
+      { id: 'church-edited', kind: 'match', date: '2026-11-26', teamId: 'undecided', totalMinutes: 60, memo: '예배', opponentName: '상대 미정', myScore: null, opponentScore: null, createdAt: 'c', updatedAt: 'user' },
+      { id: 'hockey', kind: 'training', date: '2026-11-22', teamId: 'team-a', totalMinutes: 90, memo: '', skillMinutes: {}, createdAt: 'd', updatedAt: 'd' },
+    ] as HockeyRecord[];
+    const events = {
+      'u1@2026-11-22': { line: '2026/11/22 주일 예배 1시간' },
+      'u2@2026-11-25': { line: '2026/11/25 수요 예배 1시간', recordId: 'church-2', stamp: 'b' },
+      'u3@2026-11-26': { line: '2026/11/26 예배 1시간' },
+      'u4@2026-11-22': { line: '2026/11/22 블랙핑크 훈련 1시간 30분', recordId: 'hockey', stamp: 'd' },
+    };
+    expect(staleFeedRecords({ events }, { teams, records }).map((record) => record.id)).toEqual(['church-1', 'church-2']);
   });
 
   it('10분이 지나야 다시 받아 온다', () => {

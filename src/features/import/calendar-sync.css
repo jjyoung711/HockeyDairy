@@ -54,3 +54,28 @@
 .sync-page .field {
   margin-bottom: 12px;
 }
+
+.sync-stale {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 16px;
+  background: #fff;
+}
+.sync-stale-title {
+  color: var(--c-ink);
+  font-size: 15px;
+  font-weight: 800;
+}
+.sync-stale-title b {
+  color: var(--c-danger);
+}
+.sync-stale-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  color: var(--c-ink-2);
+  font-size: 13px;
+  list-style: none;
+}

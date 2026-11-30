@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router';
 import { useToast } from '../../components/ui/Toast';
 import { useHockeyData } from '../../state/useHockeyData';
 import { todayDateKey } from '../../utils/localDate';
-import { CALENDAR_FEED_ENABLED, feedDue, fetchFeedText, planFeedSync, readFeed, writeFeed } from './utils/calendarFeed';
+import { routeBuilders } from '../../routing/routeBuilders';
+import { CALENDAR_FEED_ENABLED, feedDue, fetchFeedText, planFeedSync, readFeed, staleFeedRecords, writeFeed } from './utils/calendarFeed';
 
 export type FeedSyncOutcome = { ok: true; added: number; fixed: number; teams: number } | { ok: false; error: string } | { ok: true; skipped: true };
 
 /** 여러 화면에서 불러도 한 번에 하나만 받아 온다 */
 let running = false;
+/** 하키 아닌 기록 정리 알림은 앱을 열 때 한 번만 */
+let staleNoticeShown = false;
 
 /**
  * 연결된 캘린더에서 새 하키 일정을 가져와 기록으로 넣는다.
@@ -16,6 +20,9 @@ let running = false;
 export function useCalendarFeedSync(options: { auto: boolean }) {
   const { data, actions } = useHockeyData();
   const toast = useToast();
+  const navigate = useNavigate();
+  const autoRef = useRef(options.auto);
+  autoRef.current = options.auto;
   const dataRef = useRef(data);
   dataRef.current = data;
 
@@ -92,12 +99,22 @@ export function useCalendarFeedSync(options: { auto: boolean }) {
           );
         }
         writeFeed({ ...latest, events, lastSync: attempt, lastAttempt: attempt, lastError: null });
+        // 예전 규칙으로 들어온 하키 아닌 기록(교회 예배 등)이 있으면 정리하러 가자고 한 번 알린다
+        if (autoRef.current && added === 0 && fixed === 0 && !staleNoticeShown) {
+          const stale = staleFeedRecords({ events }, dataRef.current);
+          if (stale.length > 0) {
+            staleNoticeShown = true;
+            toast.show(`하키가 아닌 일정에서 들어온 기록 ${stale.length}개가 있어요`, {
+              action: { label: '정리하기', onPress: () => navigate(routeBuilders.calendarSync()) },
+            });
+          }
+        }
         return { ok: true, added, fixed, teams };
       } finally {
         running = false;
       }
     },
-    [actions, toast],
+    [actions, toast, navigate],
   );
 
   useEffect(() => {

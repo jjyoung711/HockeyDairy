@@ -171,7 +171,9 @@ const MATCH_WORD = new RegExp(`(^|[${SEP}])(경기|시합|대회|친선전|친�
 /** 경기 단계·결과 말 (상대 팀이 아니라 메모) */
 const STAGE_WORD = new RegExp(`(^|[${SEP}])(예선|본선|결승|준결승|준준결승|\\d{1,2}강|첫\\s*승|승리|패배|무승부|연습|친선|원정|홈|리그전|조별|라운드\\s*\\d*|\\d+\\s*차전)(?=$|[${SEP}])`, 'u');
 /** 대회 이름 (한돈배·회장배·○○리그·○○컵·○○토너먼트·○○대회): 경기로 보고 이름은 메모로 남긴다 */
-const TOURNAMENT = new RegExp(`(^|[${SEP}])([가-힣A-Za-z0-9]{1,20}(?:배|리그|컵|토너먼트|대회|챔피언십|선수권|cup|league))(?=$|[${SEP}])`, 'iu');
+/** '○○배'지만 대회가 아닌 말 (예배·선배·후배·택배·세배·건배…) */
+const NOT_CUP = '(?<![예선후택세참경숭건축재분지고])';
+const TOURNAMENT = new RegExp(`(^|[${SEP}])([가-힣A-Za-z0-9]{1,20}(?:${NOT_CUP}배|리그|컵|토너먼트|대회|챔피언십|선수권|cup|league))(?=$|[${SEP}])`, 'iu');
 const VERSUS = new RegExp(`(^|[${SEP}])(vs\\.?)`, 'iu');
 
 /** 하키와 관련된 낱말 (팀 이름이 빠진 줄을 알아보는 데 쓴다) */
@@ -179,7 +181,7 @@ export const HOCKEY_WORD = /하키|훈련|경기|시합|대회|연습|레슨|스
 /** 팀 이름 없이도 하키 일정으로 보고 자동으로 넣는 낱말 */
 export const HOCKEY_CORE = /하키|hockey/iu;
 /** 캘린더 일정 중 팀 이름이 없어도 하키 경기로 보고 넣는 말 */
-export const MATCH_HINT = /경기|시합|대회|친선전|[가-힣A-Za-z0-9]배(?=$|[\s,·()[\]/-])|리그|토너먼트|컵|챔피언십|선수권|\bvs\.?\b|\bmatch\b|\bgame\b/iu;
+export const MATCH_HINT = /경기|시합|대회|친선전|[가-힣A-Za-z0-9](?<![예선후택세참경숭건축재분지고])배(?=$|[\s,·()[\]/-])|리그|토너먼트|컵|챔피언십|선수권|\bvs\.?\b|\bmatch\b|\bgame\b/iu;
 
 const FILLER_WORDS = new RegExp(`(^|[${SEP}])((?:아이스\\s*)?하키|(?:ice\\s*)?hockey|훈련|운동|연습|정기)(?=$|[${SEP}])`, 'giu');
 

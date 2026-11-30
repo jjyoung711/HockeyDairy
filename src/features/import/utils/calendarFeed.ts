@@ -1,7 +1,7 @@
 import { UNKNOWN_OPPONENT } from '../../../domain/recordKinds';
 import type { AppData, HockeyRecord, RecordId, RecordInput, Team } from '../../../domain/types';
 import type { LocalDateKey } from '../../../utils/localDate';
-import { calendarToLines, type CalendarRow } from './calendarImport';
+import { calendarToLines, isHockeyTitle, type CalendarRow } from './calendarImport';
 import { isNewTeamId, parseRecordText, type ImportParseResult } from './parseRecordText';
 
 /**
@@ -248,6 +248,39 @@ export function planFeedSync(text: string, data: Pick<AppData, 'teams' | 'record
   }
 
   return { freshLines: fresh.map((row) => row.line), parsed, addKeys, updates, events };
+}
+
+/** 일정 줄에서 날짜와 붙여 둔 시간을 뗀 제목 */
+function titleOfLine(line: string): string {
+  return line
+    .replace(/^\d{4}\/\d{1,2}\/\d{1,2}\s*/u, '')
+    .replace(/\s*\d{1,2}시간(?:\s*\d{1,2}분)?$|\s*\d{1,4}분$/u, '')
+    .trim();
+}
+
+/**
+ * 예전 규칙으로 하키가 아닌 일정(교회 예배 등)에서 들어온 기록을 찾는다.
+ * 지금 규칙으로 하키 일정이 아닌데, 그날 앱이 넣고 손대지 않은 기록이 그 일정 제목을 메모로 갖고 있으면 고른다.
+ */
+export function staleFeedRecords(feed: Pick<CalendarFeed, 'events'>, data: Pick<AppData, 'teams' | 'records'>): HockeyRecord[] {
+  const found = new Map<RecordId, HockeyRecord>();
+  for (const [key, event] of Object.entries(feed.events)) {
+    const title = titleOfLine(event.line);
+    if (!title || isHockeyTitle(title, data.teams)) continue;
+    const date = key.slice(key.lastIndexOf('@') + 1);
+    if (event.recordId) {
+      const own = data.records.find((record) => record.id === event.recordId);
+      if (own && own.updatedAt === event.stamp) found.set(own.id, own);
+      continue;
+    }
+    // 복원 화면으로 넣은 기록은 일정과 이어져 있지 않아, 날짜·메모로 찾는다
+    const words = title.split(/\s+/u).filter((word) => word.length >= 2 && !/^\d/u.test(word));
+    for (const record of data.records) {
+      if (record.date !== date || record.createdAt !== record.updatedAt) continue;
+      if (words.some((word) => record.memo.includes(word))) found.set(record.id, record);
+    }
+  }
+  return [...found.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 
 export function feedDue(feed: CalendarFeed, now = Date.now()): boolean {

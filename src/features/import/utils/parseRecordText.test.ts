@@ -127,6 +127,12 @@ describe('이전 기록 붙여 넣기', () => {
     expect(result.rows[1]?.line).toBe(2);
   });
 
+  it('예배·선배·택배처럼 ○배로 끝나도 대회가 아닌 말은 경기로 보지 않는다', () => {
+    expect(parse('2026/11/1 주일 예배').rows[0]).toMatchObject({ status: 'error' });
+    expect(parse('2026/11/2 블랙핑크 선배랑 훈련').inputs[0]).toMatchObject({ kind: 'training' });
+    expect(parse('2026/11/3 블랙핑크 회장배').inputs[0]).toMatchObject({ kind: 'match', memo: '회장배' });
+  });
+
   it('숫자:숫자는 뒤가 두 자리여도 시각이 아니라 점수로 읽어 경기로 넣는다', () => {
     expect(parse('2026/11/11 블랙핑크 트리걸스 2:10').inputs[0]).toMatchObject({ kind: 'match', opponentName: '트리걸스', myScore: 2, opponentScore: 10, totalMinutes: 60 });
     expect(parse('2026/11/12 블랙핑크 트리걸스 10:12').inputs[0]).toMatchObject({ kind: 'match', myScore: 10, opponentScore: 12 });
