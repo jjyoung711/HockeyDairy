@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { appData, expectPath, readData, seed, training } from './helpers';
 
-test('이전 기록 복원: 붙여 넣으면 줄마다 읽어 미리 보여주고, 등록된 팀만 달력에 한 번에 넣는다', async ({ page }) => {
+test('이전 기록 복원: 붙여 넣으면 줄마다 읽어 미리 보여주고, 처음 보는 팀은 새 팀으로 만들어 한 번에 넣는다', async ({ page }) => {
   await seed(page, appData([training('2025-03-01', 'team-a', 90)]));
   await page.goto('/calendar?month=2026-11');
   await page.getByRole('button', { name: '설정' }).click();
@@ -20,16 +20,24 @@ test('이전 기록 복원: 붙여 넣으면 줄마다 읽어 미리 보여주�
       '2025/3/1 블랙핑크', // 이미 있음
       '2025/3/4 화이트 베어스 1시간 슈팅 스탑',
       '2025.3.8 (토) 블랙핑크 경기 레드윙즈 3:2 첫 승',
-      '2025/3/9 퀸즈', // 등록 안 된 팀
+      '2025/3/9 퀸즈', // 처음 보는 팀 → 새 팀
       '3/15 블랙핑크 스케이팅 위주',
       '2026/11/1 블랙핑크',
     ].join('\n'),
   );
   const preview = page.getByTestId('import-preview');
-  await expect(page.getByTestId('import-ready-count')).toHaveText('4');
-  await expect(preview).toContainText('못 읽은 줄 1');
+  await expect(page.getByTestId('import-ready-count')).toHaveText('5');
+  await expect(preview).not.toContainText('못 읽은 줄');
   await expect(preview).toContainText('건너뛸 줄 1');
-  await expect(preview.locator('[data-line="4"]')).toContainText('등록된 팀이 아니에요 · 퀸즈');
+  const newTeams = page.getByTestId('import-new-teams');
+  await expect(newTeams).toContainText('처음 보는 팀 1개');
+  await expect(newTeams.getByRole('radio', { name: '새 팀으로 등록' })).toHaveAttribute('aria-checked', 'true');
+  await expect(preview.locator('[data-line="4"]')).toContainText('퀸즈새 팀');
+  // 팀 미정으로 바꾸면 팀 이름은 메모로
+  await newTeams.getByRole('radio', { name: '팀 미정으로' }).click();
+  await expect(preview.locator('[data-line="4"]')).toContainText('팀 미정');
+  await expect(preview.locator('[data-line="4"]')).toContainText('퀸즈');
+  await newTeams.getByRole('radio', { name: '새 팀으로 등록' }).click();
   await expect(preview.locator('[data-line="1"]')).toContainText('이미 달력에 있어요');
   await expect(preview.locator('[data-line="3"]')).toContainText('승 3:2');
   await expect(preview.locator('[data-line="3"]')).toContainText('vs 레드윙즈');
@@ -37,17 +45,20 @@ test('이전 기록 복원: 붙여 넣으면 줄마다 읽어 미리 보여주�
 
   await expect(preview).toContainText('2025~2026년');
   // 미리보기가 곧 확인 단계: 한 번 누르면 바로 넣는다
-  await expect(submit).toHaveText('기록 4개 넣기');
+  await expect(submit).toHaveText('기록 5개 넣기');
   await submit.click();
 
   // 가장 최근 기록의 달로 이동
   await expectPath(page, '/calendar?month=2026-11');
-  await expect(page.getByText('기록 4개를 넣었어요')).toBeVisible();
+  await expect(page.getByText('기록 5개를 넣었어요 · 새 팀 1개')).toBeVisible();
   const data = await readData(page);
-  expect(data.records).toHaveLength(5);
+  expect(data.records).toHaveLength(6);
+  const queens = data.teams.find((team) => team.name === '퀸즈');
+  expect(queens).toMatchObject({ icon: 'crown', active: true });
   expect(data.records.slice(1)).toEqual([
     expect.objectContaining({ kind: 'training', date: '2025-03-04', teamId: 'team-b', totalMinutes: 60, skillMinutes: { stop: 0, shooting: 0 } }),
     expect.objectContaining({ kind: 'match', date: '2025-03-08', teamId: 'team-a', opponentName: '레드윙즈', myScore: 3, opponentScore: 2, memo: '첫 승' }),
+    expect.objectContaining({ kind: 'training', date: '2025-03-09', teamId: queens?.id }),
     expect.objectContaining({ kind: 'training', date: '2025-03-15', teamId: 'team-a', totalMinutes: 90, memo: '위주', skillMinutes: { skating: 0 } }),
     expect.objectContaining({ kind: 'training', date: '2026-11-01', teamId: 'team-a' }),
   ]);
@@ -61,8 +72,8 @@ test('이전 기록 복원: 붙여 넣으면 줄마다 읽어 미리 보여주�
 test('넣은 뒤 잠깐 뜨는 되돌리기로 방금 넣은 기록만 뺀다', async ({ page }) => {
   await seed(page, appData([training('2025-03-01', 'team-a', 90)]));
   await page.goto('/settings/import');
-  await page.locator('#import-text').fill('2025/3/2 블랙핑크\n2025/3/3 화이트베어스');
-  await page.getByRole('button', { name: '기록 2개 넣기' }).click();
+  await page.locator('#import-text').fill('2025/3/2 블랙핑크\n2025/3/3 화이트베어스\n2025/3/4 로켓츠 훈련');
+  await page.getByRole('button', { name: '기록 3개 넣기' }).click();
   await expectPath(page, '/calendar?month=2025-03');
   await expect(page.locator('[data-date="2025-03-02"] .cal-chip')).toHaveCount(1);
   await page.getByRole('button', { name: '되돌리기' }).click();
@@ -70,6 +81,8 @@ test('넣은 뒤 잠깐 뜨는 되돌리기로 방금 넣은 기록만 뺀다', 
   await expect(page.locator('[data-date="2025-03-02"] .cal-chip')).toHaveCount(0);
   const data = await readData(page);
   expect(data.records.map((record) => record.date)).toEqual(['2025-03-01']);
+  // 같이 만든 새 팀도 뺀다
+  expect(data.teams.map((team) => team.name)).toEqual(['블랙핑크', '화이트베어스']);
 });
 
 test('구글 캘린더 내보내기 ZIP을 고르면 하키 일정만 줄로 바뀌어 미리보기에 뜨고, 한 번에 넣는다', async ({ page }) => {
@@ -85,21 +98,23 @@ test('구글 캘린더 내보내기 ZIP을 고르면 하키 일정만 줄로 바
   await expectPath(page, '/settings/teams');
   await page.goBack();
   await expect(page.locator('#import-text')).toHaveValue(/^2025\/3\/2 블랙핑크/);
-  // 팀 이름 없는 하키·경기 일정(하키 레슨, 퀸즈 경기)은 고른 팀으로 자동 등록: 기본은 첫 팀, 바꿀 수 있다
+  // 처음 보는 팀(퀸즈 경기)은 새 팀으로, 팀 이름 없는 하키 일정(하키 레슨)은 고른 팀으로 자동 등록: 기본은 팀 미정, 바꿀 수 있다
   const fallback = page.getByTestId('import-fallback');
-  await expect(fallback).toContainText('팀 이름 없는 하키 일정 2개');
-  await expect(fallback.getByRole('radio', { name: '블랙핑크' })).toHaveAttribute('aria-checked', 'true');
+  await expect(fallback).toContainText('팀 이름 없는 하키 일정 1개');
+  await expect(page.getByTestId('import-new-teams')).toContainText('처음 보는 팀 1개');
+  await expect(fallback.getByRole('radio', { name: '팀 미정' })).toHaveAttribute('aria-checked', 'true');
   await fallback.getByRole('radio', { name: '화이트베어스' }).click();
   await expect(page.getByTestId('import-ready-count')).toHaveText('10');
   const preview = page.getByTestId('import-preview');
   await expect(preview.locator('[data-status="error"]')).toHaveCount(0);
-  await expect(preview.locator('[data-status="ready"]').filter({ hasText: '팀 이름 없는 하키 일정' })).toHaveCount(2);
+  await expect(preview.locator('[data-status="ready"]').filter({ hasText: '팀 이름 없는 하키 일정' })).toHaveCount(1);
   await page.getByRole('button', { name: '기록 10개 넣기' }).click();
   await expectPath(page, '/calendar?month=2025-08');
   const data = await readData(page);
   expect(data.records).toHaveLength(10);
-  expect(data.records.filter((record) => record.teamId === 'team-b')).toHaveLength(7);
-  expect(data.records.find((record) => record.date === '2025-04-05')).toMatchObject({ kind: 'match', teamId: 'team-b', opponentName: '레드윙즈', myScore: 3, opponentScore: 2, totalMinutes: 60 });
+  expect(data.records.filter((record) => record.teamId === 'team-b')).toHaveLength(6);
+  const queens = data.teams.find((team) => team.name === '퀸즈');
+  expect(data.records.find((record) => record.date === '2025-04-05')).toMatchObject({ kind: 'match', teamId: queens?.id, opponentName: '레드윙즈', myScore: 3, opponentScore: 2, totalMinutes: 60 });
   expect(data.records.find((record) => record.date === '2025-04-10')).toMatchObject({ teamId: 'team-b', totalMinutes: 60, memo: '레슨' });
   expect(data.records.find((record) => record.date === '2025-03-22')).toMatchObject({ teamId: 'team-a', totalMinutes: 90, memo: '토요일로' });
 });
@@ -131,8 +146,10 @@ test('캘린더 파일 내용을 칸에 그대로 붙여 넣어도 하키 일정
   await expect(page.getByTestId('import-ready-count')).toHaveText('2');
   await page.getByRole('button', { name: '기록 2개 넣기' }).click();
   const data = await readData(page);
+  const undecided = data.teams.find((team) => team.name === '팀 미정');
+  expect(undecided).toBeTruthy();
   expect(data.records.map((record) => [record.date, record.teamId, record.kind])).toEqual([
-    ['2025-09-07', 'team-a', 'training'],
+    ['2025-09-07', undecided?.id, 'training'],
     ['2025-09-08', 'team-a', 'match'],
   ]);
 });

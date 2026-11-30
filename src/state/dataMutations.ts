@@ -126,25 +126,55 @@ export function saveRecord(data: AppData, recordId: RecordId, input: RecordInput
 }
 
 /** 붙여 넣은 이전 기록을 한 번에 넣는다. 하나라도 형식이 틀리면 아무것도 넣지 않는다. */
-export function importRecords(data: AppData, inputs: readonly RecordInput[], context: MutationContext): MutationOutcome<HockeyRecord[]> {
+export function importRecords(
+  data: AppData,
+  inputs: readonly RecordInput[],
+  context: MutationContext,
+  newTeams: readonly (TeamInput & { id: TeamId })[] = [],
+): MutationOutcome<{ records: HockeyRecord[]; teams: Team[] }> {
   if (inputs.length === 0) return fail('넣을 기록이 없어요.');
   if (data.records.length + inputs.length > DATA_LIMITS.maxRecords) return fail(`기록은 ${DATA_LIMITS.maxRecords}개까지 저장할 수 있어요.`);
-  const teamIds = new Set(data.teams.map((team) => team.id));
+  if (data.teams.length + newTeams.length > DATA_LIMITS.maxTeams) return fail(`팀은 최대 ${DATA_LIMITS.maxTeams}개까지 등록할 수 있어요.`);
+  // 처음 보는 팀을 같이 만든다 (임시 id → 새 id). 하나라도 틀리면 아무것도 넣지 않는다.
+  const teams: Team[] = [...data.teams];
+  const madeTeams: Team[] = [];
+  const idMap = new Map<TeamId, TeamId>();
+  for (const { id: tempId, ...teamInput } of newTeams) {
+    const error = validateTeamInput(teamInput, teams);
+    if (error) return fail(`${teamInput.name} 팀을 만들지 못했어요. ${error}`);
+    const team: Team = {
+      id: context.createId(),
+      name: normalizeName(teamInput.name),
+      color: teamInput.color.toLowerCase(),
+      icon: teamInput.icon,
+      defaultMinutes: teamInput.defaultMinutes,
+      active: true,
+      createdAt: context.now,
+    };
+    teams.push(team);
+    madeTeams.push(team);
+    idMap.set(tempId, team.id);
+  }
+  const teamIds = new Set(teams.map((team) => team.id));
   const added: HockeyRecord[] = [];
-  for (const input of inputs) {
+  for (const raw of inputs) {
+    const input = { ...raw, teamId: idMap.get(raw.teamId) ?? raw.teamId };
     const record = buildRecord(input, { id: context.createId(), createdAt: context.now, updatedAt: context.now });
     const checked = validateRecordShape(record, teamIds);
     if (!checked.ok) return fail(`${input.date} 기록을 넣지 못했어요. ${checked.errors[0] ?? ''}`.trim());
     added.push(checked.value);
   }
-  return { ok: true, value: added, data: { ...data, records: [...data.records, ...added] } };
+  return { ok: true, value: { records: added, teams: madeTeams }, data: { ...data, teams, records: [...data.records, ...added] } };
 }
 
 /** 여러 기록을 한 번에 지운다 (붙여 넣기 되돌리기) */
-export function deleteRecords(data: AppData, recordIds: readonly RecordId[]): MutationOutcome<number> {
+export function deleteRecords(data: AppData, recordIds: readonly RecordId[], teamIds: readonly TeamId[] = []): MutationOutcome<number> {
   const ids = new Set(recordIds);
   const records = data.records.filter((record) => !ids.has(record.id));
-  return { ok: true, value: data.records.length - records.length, data: { ...data, records } };
+  // 같이 만든 팀은 남은 기록이 없을 때만 지운다 (되돌리기)
+  const drop = new Set(teamIds.filter((teamId) => !records.some((record) => record.teamId === teamId)));
+  const teams = drop.size > 0 && data.teams.length > drop.size ? data.teams.filter((team) => !drop.has(team.id)) : data.teams;
+  return { ok: true, value: data.records.length - records.length, data: { ...data, teams, records } };
 }
 
 export function deleteRecord(data: AppData, recordId: RecordId): MutationOutcome<HockeyRecord> {

@@ -3,7 +3,8 @@ import type { HockeyRecord, RecordInput, SkillId, SkillMinutes, Team } from '../
 import { DATA_LIMITS } from '../../../domain/appDataSchema';
 import { TRAINING_SKILLS } from '../../../domain/trainingSkills';
 import { daysInMonth, isSupportedYear, pad2, type LocalDateKey } from '../../../utils/localDate';
-import { findSameName, normalizeName } from '../../../utils/text';
+import { findSameName, nameKey, normalizeName } from '../../../utils/text';
+import { guessTeamInput, isUndecidedTeamName, UNDECIDED_TEAM_NAME } from '../../../domain/teamGuess';
 
 /**
  * 붙여 넣은 글을 한 줄에 기록 하나로 읽는다. (퀴즐렛 단어장 붙여 넣기처럼 너그럽게)
@@ -38,15 +39,30 @@ export interface ImportParseResult {
   truncated: boolean;
   /** 팀 이름이 없어 fallbackTeam으로 넣는 줄 수 */
   fallbackCount: number;
+  /** 넣을 때 새로 만들 팀 (id가 NEW_TEAM_PREFIX로 시작, 아직 저장 전) */
+  newTeams: Team[];
+  /** 등록되지 않은 팀 이름 (처음 나온 순서) */
+  unknownNames: string[];
+}
+
+/** 아직 저장하지 않은 새 팀 id 앞머리 */
+export const NEW_TEAM_PREFIX = 'new:';
+export function isNewTeamId(id: string): boolean {
+  return id.startsWith(NEW_TEAM_PREFIX);
 }
 
 export interface ImportOptions {
   teams: readonly Team[];
   existing: readonly HockeyRecord[];
   today: LocalDateKey;
-  /** 팀 이름 없이 '하키'·'아이스하키'만 적힌 줄을 넣을 팀 */
-  fallbackTeam?: Team | null;
+  /** 팀 이름 없이 '하키'·'아이스하키'만 적힌 줄을 넣을 팀 ('undecided'면 팀 미정) */
+  fallbackTeam?: Team | 'undecided' | null;
+  /** 등록되지 않은 팀 이름: 새 팀으로 만들기(기본) 또는 팀 미정으로 */
+  unknownTeams?: 'create' | 'undecided';
 }
+
+/** 새로 만드는 팀의 기본 시간 */
+const NEW_TEAM_MINUTES = 90;
 
 /** 이름·항목 앞뒤에 올 수 있는 구분 문자 */
 const SEP = '\\s,，、|/·•;:：()（）\\[\\]{}<>~+&\\-–—=';
@@ -213,6 +229,35 @@ function firstWord(text: string): string {
   return word.length > 12 ? `${word.slice(0, 12)}…` : word;
 }
 
+// ---------- 처음 보는 팀 ----------
+
+const UNDECIDED_AT_START = /^[\s,|/·•;:]*팀\s*미정(?=$|[\s,|/·•;:()])/u;
+/** 팀 이름 바로 뒤에 올 만한 말: 종류·시간·vs·대회 */
+const AFTER_TEAM = /^(?:훈련|경기|시합|연습|레슨|친선전|친선|게임|매치|match|game|vs\.?|\d)/iu;
+/** 팀 이름으로 보지 않는 말 */
+const NOT_TEAM = /^(?:\d|오전|오후|아침|저녁|밤|정기|운동|개인|자유|레슨|강습|링크)/u;
+
+/**
+ * 날짜 바로 뒤 첫 낱말이 등록되지 않은 팀 이름인지 본다.
+ * '로켓츠 훈련 1시간', '로켓츠 경기 vs 이글스', '로켓츠'처럼 바로 뒤가 비었거나 종류·시간일 때만 팀으로 본다.
+ * ('친구랑 아이스하키' 같은 일정 제목을 팀으로 만들지 않도록)
+ */
+function findNewTeam(text: string): { name: string; start: number; end: number } | null {
+  const undecided = UNDECIDED_AT_START.exec(text);
+  if (undecided) return { name: UNDECIDED_TEAM_NAME, start: 0, end: undecided[0].length };
+  const match = new RegExp(`^[${SEP}]*([^${SEP}]+)`, 'u').exec(text);
+  if (!match || match[1] === undefined) return null;
+  let word = match[1];
+  const end = match[0].length;
+  if (word.length > 1 && word.endsWith('팀')) word = word.slice(0, -1);
+  if (word.length > DATA_LIMITS.teamName || NOT_TEAM.test(word) || HOCKEY_WORD.test(word)) return null;
+  if (MATCH_WORD.test(word) || TOURNAMENT.test(word) || STAGE_WORD.test(word) || VERSUS.test(word)) return null;
+  if (SKILL_PATTERNS.some(({ pattern }) => pattern.test(word))) return null;
+  const next = text.slice(end).replace(new RegExp(`^[${SEP}]+`, 'u'), '');
+  if (next && !AFTER_TEAM.test(next) && !readMinutes(next).minutes && !SKILL_PATTERNS.some(({ pattern }) => find(next, pattern)?.start === 0)) return null;
+  return { name: normalizeName(word), start: 0, end };
+}
+
 // ---------- 전체 ----------
 
 export function parseRecordText(text: string, options: ImportOptions): ImportParseResult {
@@ -226,6 +271,21 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
   let truncated = false;
   let counted = 0;
   let fallbackCount = 0;
+  const unknownTeams = options.unknownTeams ?? 'create';
+  const created = new Map<string, Team>();
+  const unknownNames: string[] = [];
+  /** 이름에 맞는 팀: 등록된 팀 → 이번에 만든 팀 → 새로 만들기 */
+  const teamNamed = (name: string): Team => {
+    const key = nameKey(name);
+    const known = options.teams.find((team) => nameKey(team.name) === key) ?? created.get(key);
+    if (known) return known;
+    const input = guessTeamInput(name, [...options.teams, ...created.values()], NEW_TEAM_MINUTES);
+    const team: Team = { id: `${NEW_TEAM_PREFIX}${key}`, ...input, active: true, createdAt: '' };
+    created.set(key, team);
+    return team;
+  };
+  // 따로 고르지 않으면 팀 이름 없는 하키 일정은 '팀 미정'으로
+  const pickFallback = (): Team | null => ((options.fallbackTeam ?? 'undecided') === 'undecided' ? teamNamed(UNDECIDED_TEAM_NAME) : (options.fallbackTeam as Team | null));
 
   const lines = text.normalize('NFC').split(/\r\n?|\n/u);
   for (let index = 0; index < lines.length; index += 1) {
@@ -253,9 +313,24 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
     if (date.explicitYear) carryYear = date.year;
     let rest = cut(body, date.start, date.end);
 
-    const found = findTeam(rest, teamPatterns);
+    let found: { team: Team; start: number; end: number } | null = findTeam(rest, teamPatterns);
+    // 등록되지 않은 팀 이름: 새 팀으로 만들거나 팀 미정으로 (원래 이름은 메모에 남긴다)
+    let memoPrefix = '';
+    if (!found) {
+      const fresh = findNewTeam(rest);
+      if (fresh) {
+        const undecided = isUndecidedTeamName(fresh.name);
+        if (!undecided && !unknownNames.some((name) => nameKey(name) === nameKey(fresh.name))) unknownNames.push(fresh.name);
+        if (undecided || unknownTeams === 'create') {
+          found = { team: teamNamed(fresh.name), start: fresh.start, end: fresh.end };
+        } else {
+          found = { team: teamNamed(UNDECIDED_TEAM_NAME), start: fresh.start, end: fresh.end };
+          memoPrefix = fresh.name;
+        }
+      }
+    }
     // 팀 이름 없이 '하키'·'경기'·'○○배' 같은 말만 있으면 고른 팀으로
-    const fallback = !found && options.fallbackTeam && (HOCKEY_CORE.test(rest) || MATCH_HINT.test(rest)) ? options.fallbackTeam : null;
+    const fallback = !found && options.fallbackTeam !== null && (HOCKEY_CORE.test(rest) || MATCH_HINT.test(rest)) ? pickFallback() : null;
     if (!found && !fallback) {
       const word = firstWord(rest);
       error(word && !HOCKEY_WORD.test(word) ? `등록된 팀이 아니에요 · ${word}` : '팀 이름이 없어요');
@@ -356,7 +431,7 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
           } else memo = clean(plain);
         }
       }
-      memo = [...tournaments, memo].filter(Boolean).join(' ');
+      memo = [memoPrefix, ...tournaments, memo].filter(Boolean).join(' ');
       // 상대 팀을 모르면 '상대 미정' (나중에 달력에서 고칠 수 있다)
       if (!opponent) {
         opponent = UNKNOWN_OPPONENT;
@@ -373,7 +448,7 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
       // 달력 제목에 흔한 '하키 훈련', '정기 운동' 같은 말은 메모로 남기지 않는다
       rest = rest.replace(FILLER_WORDS, '$1');
       const skills = readSkills(rest);
-      input = { kind: 'training', date: date.key, teamId: team.id, totalMinutes, memo: clean(skills.rest).slice(0, DATA_LIMITS.memo), skillMinutes: skills.skillMinutes };
+      input = { kind: 'training', date: date.key, teamId: team.id, totalMinutes, memo: [memoPrefix, clean(skills.rest)].filter(Boolean).join(' ').slice(0, DATA_LIMITS.memo), skillMinutes: skills.skillMinutes };
     }
 
     const key = `${input.date}|${input.teamId}|${input.kind}`;
@@ -399,5 +474,7 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
     errorCount: rows.filter((row) => row.status === 'error').length,
     truncated,
     fallbackCount,
+    newTeams: [...created.values()].filter((team) => inputs.some((input) => input.teamId === team.id)),
+    unknownNames,
   };
 }

@@ -323,3 +323,10 @@
 .import-fallback-teams .chip:not([aria-checked='true']) {
   background: #fff;
 }
+.import-kind--new {
+  background: rgba(0, 184, 148, 0.14);
+  color: #007a62;
+}
+.import-new-chips {
+  margin-top: 10px;
+}

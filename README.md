@@ -90,7 +90,7 @@ node scripts/inline-artifact.mjs dist-artifact  # 스크립트·스타일을 합
 | 08 팀 | `pages/TeamManagementPage.tsx` | `features/teams/components/TeamEditorSheet.tsx` (TeamForm 재사용), `TeamListItem.tsx` |
 | 09 통계 (달력 아래) | `features/statistics/components/StatisticsReport.tsx` | `OverviewStats`(총 시간·훈련/경기 비중), `MonthlyTimeChart`(월별 막대), `TeamTimeStats`(팀별 비중), `SkillTimeStats`(훈련 항목 순위), `MatchStatsSection`(성적·상대 팀별·경기 기록), `components/ui/SegmentedBar.tsx`, `hooks/useStatistics.ts`, `utils/aggregateStatistics.ts`. 예전 주소는 `pages/StatisticsRedirectPage.tsx` |
 | 10 백업·복원 | `pages/DataManagementPage.tsx` | `features/backup/components/BackupExportPanel.tsx`, `BackupImportPanel.tsx`, `services/backupService.ts` |
-| 11 이전 기록 복원 | `pages/RecordImportPage.tsx` | `features/import/utils/parseRecordText.ts`(줄마다 날짜·팀·시간·경기 점수·훈련 항목·메모 읽기), `components/ImportPreview.tsx`, 추가는 `state/dataMutations.ts`의 `importRecords` |
+| 11 이전 기록 복원 | `pages/RecordImportPage.tsx` | `features/import/utils/parseRecordText.ts`(줄마다 날짜·팀·시간·경기 점수·훈련 항목·메모 읽기, 처음 보는 팀은 `domain/teamGuess.ts`로 아이콘·색을 골라 새 팀으로 또는 팀 미정으로), `components/ImportPreview.tsx`, 추가는 `state/dataMutations.ts`의 `importRecords` |
 
 공통 기반은 다음과 같습니다.
 
@@ -113,7 +113,7 @@ node scripts/inline-artifact.mjs dist-artifact  # 스크립트·스타일을 합
 
 ## 확인한 항목
 
-`npm test`는 76개 단위 테스트로 날짜, 시간, 검증, 통계, 백업, URL, 이력 원장, 데이터 변경, 붙여 넣기 읽기를 확인합니다.
+`npm test`는 77개 단위 테스트로 날짜, 시간, 검증, 통계, 백업, URL, 이력 원장, 데이터 변경, 붙여 넣기 읽기를 확인합니다.
 `npm run test:e2e`는 36개 흐름을 실제 크롬에서 확인합니다. (휴대폰 한글 입력 중 바로 버튼을 누르는 경우 포함)
 
 - 시작 화면 → 이름 → 팀 → 달력으로 이어지고, 다시 열면 등록 화면 없이 달력이 뜹니다.

@@ -84,7 +84,14 @@ describe('dataMutations', () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.data.records).toHaveLength(2);
-      expect(new Set(result.value.map((record) => record.id)).size).toBe(2);
+      expect(new Set(result.value.records.map((record) => record.id)).size).toBe(2);
+    }
+    const withTeam = importRecords(data, [{ ...good, teamId: 'new:베어스' }], context, [{ id: 'new:베어스', name: '베어스', color: '#257de0', icon: 'bear', defaultMinutes: 90 }]);
+    expect(withTeam.ok).toBe(true);
+    if (withTeam.ok) {
+      const bear = withTeam.value.teams[0];
+      expect(bear?.name).toBe('베어스');
+      expect(withTeam.value.records[0]?.teamId).toBe(bear?.id);
     }
     const broken = importRecords(data, [good, { ...good, teamId: 'nope' }], context);
     expect(broken.ok).toBe(false);

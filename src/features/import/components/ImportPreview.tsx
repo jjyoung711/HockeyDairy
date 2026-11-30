@@ -4,7 +4,7 @@ import { getMatchResultOrNull } from '../../../domain/matchResult';
 import { TRAINING_SKILLS } from '../../../domain/trainingSkills';
 import { formatHoursMinutes } from '../../../utils/formatDuration';
 import { formatDateShort } from '../../../utils/localDate';
-import { IMPORT_MAX_LINES, type ImportParseResult, type ImportRow } from '../utils/parseRecordText';
+import { IMPORT_MAX_LINES, isNewTeamId, type ImportParseResult, type ImportRow } from '../utils/parseRecordText';
 import '../import.css';
 
 /** 한 번에 그리는 줄 수 (넘으면 숫자로만 알린다) */
@@ -32,6 +32,7 @@ function ReadyRow({ row, showYear }: { row: Extract<ImportRow, { status: 'ready'
         <span className="import-line1">
           <TeamIcon icon={team.icon} color={team.color} size={16} />
           <b className="import-team">{team.name}</b>
+          {isNewTeamId(team.id) ? <span className="import-kind import-kind--new">새 팀</span> : null}
           {input.kind === 'match' ? (
             <span className="import-kind import-kind--match">
               {result ? `${RESULT_LABEL[result]} ${input.myScore}:${input.opponentScore}` : '경기'}

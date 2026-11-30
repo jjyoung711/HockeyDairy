@@ -31,7 +31,7 @@ describe('구글 캘린더 내보내기 파일', () => {
     expect(result).toMatchObject({ picked: 11, ignored: 2, future: 1, calendars: 2 });
 
     // 바꾼 줄은 붙여 넣기와 똑같이 읽힌다
-    const parsed = parseRecordText(result.text, { teams, existing: [], today });
+    const parsed = parseRecordText(result.text, { teams, existing: [], today, fallbackTeam: null });
     expect(parsed.readyCount).toBe(10);
     expect(parsed.inputs[0]).toEqual({ kind: 'training', date: '2025-03-02', teamId: 'bp', totalMinutes: 90, memo: '', skillMinutes: {} });
     expect(parsed.inputs[2]).toMatchObject({ memo: '토요일로' });

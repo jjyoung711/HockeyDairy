@@ -12,7 +12,7 @@ const existing: HockeyRecord[] = [
   { id: 'r1', kind: 'training', date: '2026-10-01', teamId: 'bp', totalMinutes: 90, memo: '', skillMinutes: {}, createdAt: stamp, updatedAt: stamp },
   { id: 'r2', kind: 'match', date: '2026-10-02', teamId: 'bp', totalMinutes: 60, memo: '', opponentName: '레드윙즈', myScore: 1, opponentScore: 0, createdAt: stamp, updatedAt: stamp },
 ];
-const parse = (text: string) => parseRecordText(text, { teams, existing, today: '2026-11-27' });
+const parse = (text: string, extra: Partial<Parameters<typeof parseRecordText>[1]> = {}) => parseRecordText(text, { teams, existing, today: '2026-11-27', ...extra });
 
 describe('이전 기록 붙여 넣기', () => {
   it('날짜 + 팀만 있으면 팀 기본 시간의 훈련으로', () => {
@@ -82,16 +82,38 @@ describe('이전 기록 붙여 넣기', () => {
     ]);
   });
 
+  it('처음 보는 팀은 이름에 맞는 아이콘으로 새 팀을 만들고, 고르면 팀 미정으로 넣는다', () => {
+    const text = ['2024-10-25 베어스 경기 1시간 vs 피셔맨', '2024-10-26 베어스팀 훈련', '2024-07-21 로켓츠', '2025-01-12 팀미정 훈련 1시간 30분', '2025-01-13 하키 훈련'].join('\n');
+    const result = parse(text);
+    expect(result.readyCount).toBe(5);
+    expect(result.unknownNames).toEqual(['베어스', '로켓츠']);
+    expect(result.newTeams.map((team) => [team.name, team.icon])).toEqual([
+      ['베어스', 'bear'],
+      ['로켓츠', 'fire'],
+      ['팀 미정', 'circle'],
+    ]);
+    const bears = result.newTeams[0]?.id;
+    expect(result.inputs.filter((input) => input.teamId === bears)).toHaveLength(2);
+    expect(result.inputs[0]).toMatchObject({ kind: 'match', opponentName: '피셔맨' });
+    // 팀 이름 없는 '하키 훈련'도 팀 미정
+    expect(result.inputs[3]?.teamId).toBe(result.inputs[4]?.teamId);
+
+    const undecided = parse(text, { unknownTeams: 'undecided' });
+    expect(undecided.newTeams.map((team) => team.name)).toEqual(['팀 미정']);
+    expect(undecided.inputs[0]).toMatchObject({ opponentName: '피셔맨', memo: '베어스' });
+    expect(undecided.inputs[2]).toMatchObject({ memo: '로켓츠' });
+  });
+
   it('틀린 줄은 이유와 함께 건너뛰고, 있는 기록·겹친 줄은 넣지 않는다', () => {
     const result = parse(
-      ['날짜 팀', '2026/13/1 블랙핑크', '2026/12/25 블랙핑크', '2026/11/1 볼트', '2026/11/1', '2026/11/2 블랙핑크 경기 레드윙즈', '2026/10/1 블랙핑크', '2026/11/4 퀸즈', '2026/11/4 퀸즈', '2026/10/2 블랙핑크 경기 레드윙즈 2:0'].join('\n'),
+      ['날짜 팀', '2026/13/1 블랙핑크', '2026/12/25 블랙핑크', '2026/11/1 친구랑 놀기', '2026/11/1', '2026/11/2 블랙핑크 경기 레드윙즈', '2026/10/1 블랙핑크', '2026/11/4 퀸즈', '2026/11/4 퀸즈', '2026/10/2 블랙핑크 경기 레드윙즈 2:0'].join('\n'),
     );
     const reasons = result.rows.map((row) => (row.status === 'ready' ? 'ready' : row.reason));
     expect(reasons).toEqual([
       '날짜를 찾지 못했어요',
       '없는 날짜예요',
       '아직 오지 않은 날짜예요',
-      '등록된 팀이 아니에요 · 볼트',
+      '등록된 팀이 아니에요 · 친구랑',
       '팀 이름이 없어요',
       'ready',
       '이미 달력에 있어요',

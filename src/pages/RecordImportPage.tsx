@@ -8,6 +8,7 @@ import { useToast } from '../components/ui/Toast';
 import { ImportPreview } from '../features/import/components/ImportPreview';
 import { calendarToLines, convertPastedCalendar, readCalendarFiles, type CalendarLinesResult } from '../features/import/utils/calendarImport';
 import { parseRecordText } from '../features/import/utils/parseRecordText';
+import { isUndecidedTeamName, UNDECIDED_TEAM_NAME } from '../domain/teamGuess';
 import '../features/import/import.css';
 import { routeBuilders } from '../routing/routeBuilders';
 import { useNavigateUp } from '../routing/useNavigateUp';
@@ -79,21 +80,18 @@ export function RecordImportPage() {
     setText(converted.text);
   };
 
-  // 팀 이름 없이 '하키'만 적힌 일정을 넣을 팀: 고르기 전에는 기록이 가장 많은 팀
-  const activeTeams = useMemo(() => data.teams.filter((team) => team.active), [data.teams]);
-  const [fallbackId, setFallbackId] = useState<string | null>(null);
-  const fallbackTeam = useMemo(() => {
-    const chosen = activeTeams.find((team) => team.id === fallbackId);
-    if (chosen) return chosen;
-    const counts = new Map<string, number>();
-    for (const record of data.records) counts.set(record.teamId, (counts.get(record.teamId) ?? 0) + 1);
-    return [...activeTeams].sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0))[0] ?? null;
-  }, [activeTeams, fallbackId, data.records]);
+  // 팀 이름 없이 '하키'만 적힌 일정을 넣을 팀: 고르기 전에는 '팀 미정'
+  const activeTeams = useMemo(() => data.teams.filter((team) => team.active && !isUndecidedTeamName(team.name)), [data.teams]);
+  const [fallbackId, setFallbackId] = useState<string>('undecided');
+  const fallbackTeam = useMemo(() => activeTeams.find((team) => team.id === fallbackId) ?? ('undecided' as const), [activeTeams, fallbackId]);
+  // 등록되지 않은 팀 이름: 새 팀으로 만들기(기본) 또는 팀 미정으로
+  const [unknownTeams, setUnknownTeams] = useState<'create' | 'undecided'>('create');
 
   const result = useMemo(
-    () => parseRecordText(deferredText, { teams: data.teams, existing: data.records, today: todayDateKey(), fallbackTeam }),
-    [deferredText, data.teams, data.records, fallbackTeam],
+    () => parseRecordText(deferredText, { teams: data.teams, existing: data.records, today: todayDateKey(), fallbackTeam, unknownTeams }),
+    [deferredText, data.teams, data.records, fallbackTeam, unknownTeams],
   );
+  const newNamed = result.newTeams.filter((team) => !isUndecidedTeamName(team.name));
   const readyCount = text === deferredText ? result.readyCount : 0;
 
   const first = data.teams[0]?.name ?? '블랙핑크';
@@ -104,20 +102,25 @@ export function RecordImportPage() {
   const importNow = async () => {
     if (busy || readyCount === 0) return;
     setBusy(true);
-    const saved = await actions.importRecords(result.inputs);
+    const saved = await actions.importRecords(
+      result.inputs,
+      result.newTeams.map((team) => ({ id: team.id, name: team.name, color: team.color, icon: team.icon, defaultMinutes: team.defaultMinutes })),
+    );
     setBusy(false);
     if (!saved.ok) {
       toast.show(saved.error, { tone: 'error' });
       return;
     }
     writeDraft('');
-    const ids = saved.value.map((record) => record.id);
-    const latest = saved.value.reduce((max, record) => (record.date > max ? record.date : max), saved.value[0]?.date ?? todayDateKey());
-    toast.show(`기록 ${ids.length}개를 넣었어요`, {
+    const { records, teams } = saved.value;
+    const ids = records.map((record) => record.id);
+    const teamIds = teams.map((team) => team.id);
+    const latest = records.reduce((max, record) => (record.date > max ? record.date : max), records[0]?.date ?? todayDateKey());
+    toast.show(`기록 ${ids.length}개를 넣었어요${teams.length > 0 ? ` · 새 팀 ${teams.length}개` : ''}`, {
       action: {
         label: '되돌리기',
         onPress: () => {
-          void actions.deleteRecords(ids).then((undone) => toast.show(undone.ok ? '넣은 기록을 뺐어요' : undone.error, undone.ok ? undefined : { tone: 'error' }));
+          void actions.deleteRecords(ids, teamIds).then((undone) => toast.show(undone.ok ? '넣은 기록을 뺐어요' : undone.error, undone.ok ? undefined : { tone: 'error' }));
         },
       },
     });
@@ -130,7 +133,7 @@ export function RecordImportPage() {
 
       <section className="import-teams" aria-labelledby="import-teams-title">
         <h2 className="import-section-title" id="import-teams-title">
-          등록된 팀만 읽어요
+          내 팀
         </h2>
         <ul className="import-team-chips">
           {data.teams.map((team) => (
@@ -240,19 +243,52 @@ export function RecordImportPage() {
         ) : null}
       </div>
 
-      {/* 팀 이름 없이 '하키'만 적힌 일정은 고른 팀으로 (팀이 둘 이상일 때만 고르게 한다) */}
-      {deferredText.trim() && result.fallbackCount > 0 && activeTeams.length > 1 && fallbackTeam ? (
+      {/* 처음 보는 팀 이름: 아이콘을 골라 새 팀으로 만들거나, 모두 팀 미정으로 */}
+      {deferredText.trim() && result.unknownNames.length > 0 ? (
+        <section className="import-fallback" aria-labelledby="import-new-title" data-testid="import-new-teams">
+          <h2 className="import-fallback-title" id="import-new-title">
+            처음 보는 팀 <b>{result.unknownNames.length}</b>개
+          </h2>
+          <div className="import-fallback-teams" role="radiogroup" aria-labelledby="import-new-title">
+            <button type="button" role="radio" aria-checked={unknownTeams === 'create'} className="chip" onClick={() => setUnknownTeams('create')}>
+              새 팀으로 등록
+            </button>
+            <button type="button" role="radio" aria-checked={unknownTeams === 'undecided'} className="chip" onClick={() => setUnknownTeams('undecided')}>
+              {UNDECIDED_TEAM_NAME}으로
+            </button>
+          </div>
+          {unknownTeams === 'create' && newNamed.length > 0 ? (
+            <ul className="import-team-chips import-new-chips" aria-label="새로 만들 팀">
+              {newNamed.map((team) => (
+                <li key={team.id} className="import-team-chip">
+                  <TeamIcon icon={team.icon} color={team.color} size={16} />
+                  {team.name}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="import-format-note">팀 이름은 메모에 남겨요</p>
+          )}
+        </section>
+      ) : null}
+
+      {/* 팀 이름 없이 '하키'만 적힌 일정은 고른 팀으로 (처음엔 팀 미정) */}
+      {deferredText.trim() && result.fallbackCount > 0 ? (
         <section className="import-fallback" aria-labelledby="import-fallback-title" data-testid="import-fallback">
           <h2 className="import-fallback-title" id="import-fallback-title">
             팀 이름 없는 하키 일정 <b>{result.fallbackCount}</b>개
           </h2>
           <div className="import-fallback-teams" role="radiogroup" aria-labelledby="import-fallback-title">
+            <button type="button" role="radio" aria-checked={fallbackTeam === 'undecided'} className="chip" onClick={() => setFallbackId('undecided')}>
+              <TeamIcon icon="circle" color="#8a94a6" size={16} className="chip-icon" />
+              {UNDECIDED_TEAM_NAME}
+            </button>
             {activeTeams.map((team) => (
               <button
                 key={team.id}
                 type="button"
                 role="radio"
-                aria-checked={team.id === fallbackTeam.id}
+                aria-checked={fallbackTeam !== 'undecided' && team.id === fallbackTeam.id}
                 className="chip"
                 onClick={() => setFallbackId(team.id)}
               >

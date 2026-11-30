@@ -11,10 +11,10 @@ export interface HockeyDataActions {
   setTeamActive(teamId: TeamId, active: boolean): Promise<ActionResult<Team>>;
   saveRecord(recordId: RecordId, input: RecordInput): Promise<ActionResult<{ record: HockeyRecord; created: boolean }>>;
   deleteRecord(recordId: RecordId): Promise<ActionResult<HockeyRecord>>;
-  /** 붙여 넣은 이전 기록을 한 번에 추가 */
-  importRecords(inputs: readonly RecordInput[]): Promise<ActionResult<HockeyRecord[]>>;
+  /** 붙여 넣은 이전 기록을 한 번에 추가 (처음 보는 팀도 같이 만든다) */
+  importRecords(inputs: readonly RecordInput[], newTeams?: readonly (TeamInput & { id: TeamId })[]): Promise<ActionResult<{ records: HockeyRecord[]; teams: Team[] }>>;
   /** 여러 기록 삭제 (붙여 넣기 되돌리기) */
-  deleteRecords(recordIds: readonly RecordId[]): Promise<ActionResult<number>>;
+  deleteRecords(recordIds: readonly RecordId[], teamIds?: readonly TeamId[]): Promise<ActionResult<number>>;
   /** 검증을 마친 백업 데이터로 전체 교체 */
   replaceAllData(data: AppData): Promise<ActionResult>;
   /** 이 기기의 데이터를 모두 지우고 최초 등록 상태로 되돌린다. */
