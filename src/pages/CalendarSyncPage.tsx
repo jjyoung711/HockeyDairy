@@ -234,15 +234,17 @@ export function CalendarSyncPage() {
 
           <details className="import-guide sync-guide" open>
             <summary>주소 찾는 법</summary>
-            <p className="import-guide-title">구글 캘린더 (컴퓨터에서)</p>
+            <p className="import-guide-title">구글 캘린더 (아이폰에서 구글 계정 캘린더를 써도 이쪽)</p>
             <ol>
-              <li>calendar.google.com → 왼쪽 하키 캘린더 옆 ⋮ → 설정 및 공유</li>
-              <li>맨 아래 캘린더 통합 → iCal 형식의 비공개 주소 복사</li>
+              <li>컴퓨터 또는 사파리에서 calendar.google.com (휴대폰은 주소창 aA → 데스크톱 웹사이트 요청)</li>
+              <li>왼쪽 하키 캘린더 옆 ⋮ → 설정 및 공유</li>
+              <li>아래쪽 캘린더 통합 → iCal 형식의 비공개 주소 (눈 모양을 눌러 보이게) 복사</li>
             </ol>
-            <p className="import-guide-title">아이폰 캘린더</p>
+            <p className="import-guide-title">아이폰 캘린더 (iCloud 캘린더만)</p>
             <ol>
               <li>캘린더 앱 → 아래쪽 캘린더 → 하키 캘린더 옆 ⓘ</li>
               <li>공개 캘린더 켜기 → 링크 공유 → 복사</li>
+              <li>공개 캘린더가 안 보이면 구글 캘린더예요 → 위 구글 방법으로</li>
             </ol>
             <p className="import-guide-title">일정 제목 적는 법</p>
             <ol>
