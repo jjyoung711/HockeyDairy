@@ -47,14 +47,16 @@ describe('캘린더 자동 연결', () => {
       ['20261121', '블랙핑크 트리걸스 3:0', '220000'],
       ['20261122', '아이스하키', '210000'],
       ['20261123', '치과'],
+      ['20261124', '블랙핑크 볼트 2:10', '230000'],
       ['20261205', '블랙핑크 훈련'], // 아직 안 온 날
     ]);
     const plan = planFeedSync(text, { teams, records: [] }, empty, '2026-11-30');
-    expect(plan.freshLines).toEqual(['2026/11/20 블랙핑크 훈련 1시간 30분', '2026/11/21 블랙핑크 트리걸스 3:0 1시간', '2026/11/22 아이스하키 1시간 30분']);
+    expect(plan.freshLines).toEqual(['2026/11/20 블랙핑크 훈련 1시간 30분', '2026/11/21 블랙핑크 트리걸스 3:0 1시간', '2026/11/22 아이스하키 1시간 30분', '2026/11/24 블랙핑크 볼트 2:10 1시간']);
     expect(plan.parsed.inputs.map((input) => [input.date, input.kind, input.totalMinutes])).toEqual([
       ['2026-11-20', 'training', 90],
       ['2026-11-21', 'match', 60],
       ['2026-11-22', 'training', 90],
+      ['2026-11-24', 'match', 60],
     ]);
     expect(plan.parsed.inputs[1]).toMatchObject({ teamId: 'team-a', opponentName: '트리걸스', myScore: 3, opponentScore: 0 });
     expect(plan.parsed.newTeams.map((team) => team.name)).toEqual(['팀 미정']);

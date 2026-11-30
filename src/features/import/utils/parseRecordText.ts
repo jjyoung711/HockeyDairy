@@ -196,12 +196,11 @@ const SKILL_PATTERNS: readonly { id: SkillId; pattern: RegExp; length: number }[
 
 /**
  * 이 글을 경기로 읽을지 (경기·대회·vs·점수). 캘린더 일정에 기본 시간을 붙일 때 쓴다.
- * 경기라는 말 없이 19:30처럼 적힌 건 시각으로 본다 (예: '블랙핑크 트리걸스 3:0'은 경기).
+ * 하키 기록에 시각은 적지 않으니 숫자:숫자는 늘 점수로 본다 (예: '블랙핑크 트리걸스 2:10'도 경기).
  */
 export function looksLikeMatch(text: string): boolean {
   if (find(text, MATCH_WORD) || find(text, TOURNAMENT) || find(text, VERSUS)) return true;
-  const score = find(text, SCORE);
-  return Boolean(score && (score.groups[1] ?? '').length !== 2);
+  return find(text, SCORE) !== null;
 }
 
 function readMinutes(text: string): { minutes: number | null; rest: string; error?: string } {
@@ -365,9 +364,8 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
     const tournament = find(rest, TOURNAMENT);
     const matchWord = find(rest, MATCH_WORD) ?? tournament;
     const versus = find(rest, VERSUS);
-    let score = find(rest, SCORE);
-    // 경기라는 말 없이 19:30처럼 적힌 건 시각으로 보고 메모에 남긴다
-    if (score && !matchWord && !versus && (score.groups[1] ?? '').length === 2) score = null;
+    // 숫자:숫자는 시각이 아니라 늘 점수 (2:10, 10:12도 경기)
+    const score = find(rest, SCORE);
     let input: RecordInput;
 
     if (score || matchWord || versus) {
