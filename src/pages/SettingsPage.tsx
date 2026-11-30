@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { Icon } from '../components/ui/Icon';
 import { PageHeader } from '../components/ui/PageHeader';
 import { SettingsMenuItem } from '../components/ui/SettingsMenuItem';
@@ -24,6 +26,28 @@ export function SettingsPage() {
   const install = useInstallState();
   const activeTeams = data.teams.filter((team) => team.active);
   const backToCalendar = () => goUp(routeBuilders.home());
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetting, setResetting] = useState(false);
+
+  /** 처음부터 다시: 이름·팀·기록을 모두 지우고 처음 등록 화면으로 */
+  const resetAll = async () => {
+    setResetting(true);
+    const result = await actions.resetAllData();
+    setResetting(false);
+    setResetOpen(false);
+    if (!result.ok) {
+      toast.show(result.error, { tone: 'error' });
+      return;
+    }
+    try {
+      // 성장 카드가 본 경험치, 붙여 넣다 만 복원 글도 지운다
+      window.localStorage.removeItem('hockey-journal:growth-seen-xp');
+      window.sessionStorage.removeItem('hockey-journal:import-draft');
+    } catch {
+      /* 못 지워도 괜찮다 */
+    }
+    navigate(routeBuilders.onboardingName(), { replace: true });
+  };
 
   return (
     <div className="page" data-testid="settings-page">
@@ -62,7 +86,18 @@ export function SettingsPage() {
         />
         <SettingsMenuItem icon="clipboard" label="이전 기록 복원" onSelect={() => navigate(routeBuilders.importRecords())} />
         <SettingsMenuItem icon="download" label="백업·복원" onSelect={() => navigate(routeBuilders.data())} />
+        <SettingsMenuItem icon="trash" label="처음부터 다시 (모두 지우기)" onSelect={() => setResetOpen(true)} />
       </ul>
+      <ConfirmDialog
+        open={resetOpen}
+        title="모두 지우고 처음부터 할까요?"
+        message={`이름·팀 ${data.teams.length}개·기록 ${data.records.length}개가 모두 지워지고 처음 등록 화면으로 돌아가요. 되돌릴 수 없어요.`}
+        confirmLabel="모두 지우기"
+        tone="danger"
+        busy={resetting}
+        onCancel={() => setResetOpen(false)}
+        onConfirm={resetAll}
+      />
       {route.modal === 'install' ? <InstallGuideSheet onClose={() => modal.close(routeBuilders.settings())} /> : null}
       {route.modal === 'profile' ? (
         <ProfileNameDialog

@@ -147,3 +147,19 @@ test('팀 이름 선택지를 누르면 그 팀의 아이콘·색이 함께 정�
   await page.goto('/onboarding/name');
   await expect(page.getByText('예시 데이터')).toHaveCount(0);
 });
+
+test('설정의 처음부터 다시: 확인하면 이름·팀·기록을 모두 지우고 처음 등록 화면으로', async ({ page }) => {
+  await seed(page, appData([training('2025-03-01', 'team-a', 90)]));
+  await page.goto('/settings');
+  await page.getByRole('button', { name: /처음부터 다시/ }).click();
+  const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'));
+  await expect(dialog).toContainText('기록 1개');
+  await dialog.getByRole('button', { name: '취소' }).click();
+  expect((await readData(page)).records).toHaveLength(1);
+  await page.getByRole('button', { name: /처음부터 다시/ }).click();
+  await dialog.getByRole('button', { name: '모두 지우기' }).click();
+  await expect(page).toHaveURL(/onboarding/);
+  const data = await readData(page);
+  expect(data.records).toHaveLength(0);
+  expect(data.teams).toHaveLength(0);
+});
