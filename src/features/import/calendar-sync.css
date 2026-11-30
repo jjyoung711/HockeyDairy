@@ -1,0 +1,56 @@
+.sync-lead {
+  margin-top: 4px;
+  color: var(--c-ink-2);
+  font-size: 15px;
+  line-height: 1.55;
+}
+.sync-card {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 20px;
+  background: var(--c-fill);
+}
+.sync-status {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.sync-status-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  place-items: center;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--c-navy-800);
+}
+.sync-status-name,
+.sync-found-title {
+  color: var(--c-ink);
+  font-size: 16px;
+  font-weight: 800;
+}
+.sync-found-title b {
+  color: var(--c-navy-800);
+}
+.sync-status-time {
+  margin-top: 2px;
+  color: var(--c-ink-3);
+  font-size: 13px;
+}
+.sync-actions {
+  display: grid;
+  gap: 8px;
+}
+.sync-guide {
+  margin-top: 18px;
+}
+.menu-value-on {
+  color: #007a62;
+  font-weight: 700;
+}
+.sync-page .field {
+  margin-bottom: 12px;
+}

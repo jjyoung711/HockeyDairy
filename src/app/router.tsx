@@ -4,6 +4,7 @@ import { CalendarPage } from '../pages/CalendarPage';
 import { DataManagementPage } from '../pages/DataManagementPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { RecordImportPage } from '../pages/RecordImportPage';
+import { CalendarSyncPage } from '../pages/CalendarSyncPage';
 import { SettingsPage } from '../pages/SettingsPage';
 import { SplashPage } from '../pages/SplashPage';
 import { StatisticsRedirectPage } from '../pages/StatisticsRedirectPage';
@@ -26,6 +27,7 @@ const routes: RouteObject[] = [
       { path: APP_PATHS.statistics, element: <StatisticsRedirectPage /> },
       { path: APP_PATHS.data, element: <DataManagementPage /> },
       { path: APP_PATHS.importRecords, element: <RecordImportPage /> },
+      { path: APP_PATHS.calendarSync, element: <CalendarSyncPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

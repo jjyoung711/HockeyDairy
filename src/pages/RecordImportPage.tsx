@@ -8,6 +8,7 @@ import { useToast } from '../components/ui/Toast';
 import { ImportPreview } from '../features/import/components/ImportPreview';
 import { calendarToLines, convertPastedCalendar, readCalendarFiles, type CalendarLinesResult } from '../features/import/utils/calendarImport';
 import { parseRecordText } from '../features/import/utils/parseRecordText';
+import { readImportDraft, writeImportDraft } from '../features/import/utils/importDraft';
 import { isUndecidedTeamName, UNDECIDED_TEAM_NAME } from '../domain/teamGuess';
 import '../features/import/import.css';
 import { routeBuilders } from '../routing/routeBuilders';
@@ -20,32 +21,14 @@ import { currentYear, monthKeyOfDate, todayDateKey } from '../utils/localDate';
  * 이전 기록 복원: 글을 붙여 넣으면 줄마다 읽어 바로 미리 보여주고, 한 번 눌러 달력에 넣는다.
  * 미리보기가 곧 확인 단계라 따로 묻지 않고, 넣은 뒤 잠깐 '되돌리기'를 준다.
  */
-/** 팀을 추가하러 다녀와도 붙여 넣은 글이 남도록 (이 탭에서만) */
-const DRAFT_KEY = 'hockey-journal:import-draft';
-function readDraft(): string {
-  try {
-    return window.sessionStorage.getItem(DRAFT_KEY) ?? '';
-  } catch {
-    return '';
-  }
-}
-function writeDraft(value: string): void {
-  try {
-    if (value) window.sessionStorage.setItem(DRAFT_KEY, value);
-    else window.sessionStorage.removeItem(DRAFT_KEY);
-  } catch {
-    /* 저장 못 해도 괜찮다 */
-  }
-}
-
 export function RecordImportPage() {
   useParamlessRoute(routeBuilders.importRecords());
   const { data, actions } = useHockeyData();
   const navigate = useNavigate();
   const goUp = useNavigateUp();
   const toast = useToast();
-  const [text, setText] = useState(readDraft);
-  useEffect(() => writeDraft(text), [text]);
+  const [text, setText] = useState(readImportDraft);
+  useEffect(() => writeImportDraft(text), [text]);
   const [busy, setBusy] = useState(false);
   const [calendarNote, setCalendarNote] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -111,7 +94,7 @@ export function RecordImportPage() {
       toast.show(saved.error, { tone: 'error' });
       return;
     }
-    writeDraft('');
+    writeImportDraft('');
     const { records, teams } = saved.value;
     const ids = records.map((record) => record.id);
     const teamIds = teams.map((team) => team.id);

@@ -14,6 +14,7 @@ import { useSettingsRoute } from '../routing/usePageRoute';
 import { useNavigateUp } from '../routing/useNavigateUp';
 import { useRouteModal } from '../routing/useRouteModal';
 import { useHockeyData } from '../state/useHockeyData';
+import { readFeed, writeFeed } from '../features/import/utils/calendarFeed';
 
 /** 설정: 메뉴 구성과 화면 이동. 이름 수정은 /settings?panel=profile 모달. */
 export function SettingsPage() {
@@ -43,6 +44,7 @@ export function SettingsPage() {
       // 성장 카드가 본 경험치, 붙여 넣다 만 복원 글도 지운다
       window.localStorage.removeItem('hockey-journal:growth-seen-xp');
       window.sessionStorage.removeItem('hockey-journal:import-draft');
+      writeFeed(null);
     } catch {
       /* 못 지워도 괜찮다 */
     }
@@ -83,6 +85,12 @@ export function SettingsPage() {
             </span>
           }
           onSelect={() => navigate(routeBuilders.teams())}
+        />
+        <SettingsMenuItem
+          icon="calendar"
+          label="캘린더 연결"
+          value={readFeed() ? <span className="menu-value-on">연결됨</span> : undefined}
+          onSelect={() => navigate(routeBuilders.calendarSync())}
         />
         <SettingsMenuItem icon="clipboard" label="이전 기록 복원" onSelect={() => navigate(routeBuilders.importRecords())} />
         <SettingsMenuItem icon="download" label="백업·복원" onSelect={() => navigate(routeBuilders.data())} />

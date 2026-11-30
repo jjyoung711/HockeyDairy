@@ -47,6 +47,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // 캘린더 받아 오기 같은 서버 함수는 저장하지 않고 늘 새로 받는다
+  if (url.pathname.startsWith('/api/')) return;
   if (request.mode === 'navigate') {
     event.respondWith(caches.match('./index.html').then((hit) => hit || fetch(request)));
     return;

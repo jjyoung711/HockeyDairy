@@ -12,6 +12,7 @@ import { routeBuilders } from '../routing/routeBuilders';
 import { useNavigateUp } from '../routing/useNavigateUp';
 import { useParamlessRoute } from '../routing/usePageRoute';
 import { useHockeyData } from '../state/useHockeyData';
+import { writeFeed } from '../features/import/utils/calendarFeed';
 
 type ConfirmKind = 'restore' | 'reset' | null;
 
@@ -52,6 +53,7 @@ export function DataManagementPage() {
       toast.show(result.error, { tone: 'error' });
       return;
     }
+    writeFeed(null);
     navigate(routeBuilders.onboardingName(), { replace: true });
   };
 

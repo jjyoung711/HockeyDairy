@@ -26,6 +26,7 @@ import { useCalendarRoute } from '../routing/usePageRoute';
 import { useRouteModal } from '../routing/useRouteModal';
 import { selectRecordsByDateInMonth, selectTeamsById } from '../state/selectors';
 import { useHockeyData } from '../state/useHockeyData';
+import { useCalendarFeedSync } from '../features/import/useCalendarFeedSync';
 import { parseMonthKey, todayDateKey, yearOfDateKey } from '../utils/localDate';
 
 /**
@@ -33,6 +34,8 @@ import { parseMonthKey, todayDateKey, yearOfDateKey } from '../utils/localDate';
  * 달력 아래로 스크롤하면 보고 있는 달이 속한 해의 통계 전체가 이어진다.
  */
 export function CalendarPage() {
+  // 캘린더를 연결해 두었으면 새 하키 일정을 저절로 가져온다
+  useCalendarFeedSync({ auto: true });
   const toast = useToast();
   const navigate = useNavigate();
   const onIssue = useCallback(

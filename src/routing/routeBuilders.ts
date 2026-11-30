@@ -65,6 +65,8 @@ export const routeBuilders = {
 
   importRecords: () => build(APP_PATHS.importRecords, []),
 
+  calendarSync: () => build(APP_PATHS.calendarSync, []),
+
   /** 기본 달력: 오늘이 속한 월 */
   home: () => routeBuilders.calendarMonth(currentMonthKey()),
 };

@@ -9,6 +9,7 @@ export const APP_PATHS = {
   statistics: '/statistics',
   data: '/settings/data',
   importRecords: '/settings/import',
+  calendarSync: '/settings/calendar',
 } as const;
 
 export type AppPath = (typeof APP_PATHS)[keyof typeof APP_PATHS];
@@ -30,6 +31,7 @@ export function requiresOnboarding(pathname: string): boolean {
     pathname === APP_PATHS.settings ||
     pathname === APP_PATHS.teams ||
     pathname === APP_PATHS.importRecords ||
+    pathname === APP_PATHS.calendarSync ||
     pathname === APP_PATHS.statistics
   );
 }
