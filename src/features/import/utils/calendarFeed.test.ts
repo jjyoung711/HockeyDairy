@@ -51,7 +51,7 @@ describe('캘린더 자동 연결', () => {
       ['20261205', '블랙핑크 훈련'], // 아직 안 온 날
     ]);
     const plan = planFeedSync(text, { teams, records: [] }, empty, '2026-11-30');
-    expect(plan.freshLines).toEqual(['2026/11/20 블랙핑크 훈련 1시간 30분', '2026/11/21 블랙핑크 트리걸스 3:0 1시간', '2026/11/22 아이스하키 1시간 30분', '2026/11/24 블랙핑크 볼트 2:10 1시간']);
+    expect(plan.freshLines).toEqual(['2026/11/20 블랙핑크 훈련 1시간 30분', '2026/11/21 블랙핑크 경기 vs 트리걸스 3:0 1시간', '2026/11/22 아이스하키 1시간 30분', '2026/11/24 블랙핑크 경기 vs 볼트 2:10 1시간']);
     expect(plan.parsed.inputs.map((input) => [input.date, input.kind, input.totalMinutes])).toEqual([
       ['2026-11-20', 'training', 90],
       ['2026-11-21', 'match', 60],
@@ -64,7 +64,8 @@ describe('캘린더 자동 연결', () => {
 
   it('나중에 제목에 점수를 적으면, 앱이 넣은 기록을 경기·점수로 고친다', () => {
     const before = planFeedSync(ics([['20261121', '블랙핑크 트리걸스', '220000', 'game-1']]), { teams, records: [] }, empty, '2026-11-21');
-    expect(before.parsed.inputs[0]).toMatchObject({ kind: 'training', memo: '트리걸스' });
+    // 하키팀 목록에 있는 상대 이름이 있으니 점수가 없어도 처음부터 경기
+    expect(before.parsed.inputs[0]).toMatchObject({ kind: 'match', opponentName: '트리걸스', myScore: null, totalMinutes: 60 });
     const state = applyPlan(before, [], 't1');
 
     const after = planFeedSync(ics([['20261121', '블랙핑크 트리걸스 3:0', '220000', 'game-1']]), { teams, records: state.records }, state.feed, '2026-11-22');

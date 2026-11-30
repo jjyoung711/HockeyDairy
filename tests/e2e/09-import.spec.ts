@@ -90,7 +90,7 @@ test('구글 캘린더 내보내기 ZIP을 고르면 하키 일정만 줄로 바
   await page.goto('/settings/import');
   await page.getByTestId('calendar-file').setInputFiles('tests/fixtures/google-calendar.zip');
   // 치과·취소된 일정·미래 일정은 빼고, 등록된 팀과 '하키'·'경기' 일정만 (퀸즈 경기는 경기라서 들어온다)
-  await expect(page.getByTestId('calendar-note')).toHaveText('하키 일정 10개를 가져왔어요 · 다른 일정 3개는 뺐어요');
+  await expect(page.getByTestId('calendar-note')).toHaveText('하키 일정 11개를 가져왔어요 · 다른 일정 2개는 뺐어요');
   // 줄로 바뀌어 붙여 넣기 칸에 들어가므로 넣기 전에 고칠 수 있다
   await expect(page.locator('#import-text')).toHaveValue(/^2025\/3\/2 블랙핑크 훈련 1시간 30분\n2025\/3\/9 블랙핑크 훈련 1시간 30분/);
   // 팀을 추가하러 다녀와도 글은 그대로
@@ -98,22 +98,24 @@ test('구글 캘린더 내보내기 ZIP을 고르면 하키 일정만 줄로 바
   await expectPath(page, '/settings/teams');
   await page.goBack();
   await expect(page.locator('#import-text')).toHaveValue(/^2025\/3\/2 블랙핑크/);
-  // 처음 보는 팀(퀸즈 경기)은 새 팀으로, 팀 이름 없는 하키 일정(하키 레슨)은 고른 팀으로 자동 등록: 기본은 팀 미정, 바꿀 수 있다
+  // 처음 보는 팀(퀸즈 경기·퀸즈 스케이팅)은 새 팀으로, 팀 이름 없는 하키 일정(하키 레슨)은 고른 팀으로 자동 등록: 기본은 팀 미정, 바꿀 수 있다
   const fallback = page.getByTestId('import-fallback');
   await expect(fallback).toContainText('팀 이름 없는 하키 일정 1개');
   await expect(page.getByTestId('import-new-teams')).toContainText('처음 보는 팀 1개');
   await expect(fallback.getByRole('radio', { name: '팀 미정' })).toHaveAttribute('aria-checked', 'true');
   await fallback.getByRole('radio', { name: '화이트베어스' }).click();
-  await expect(page.getByTestId('import-ready-count')).toHaveText('10');
+  await expect(page.getByTestId('import-ready-count')).toHaveText('11');
   const preview = page.getByTestId('import-preview');
   await expect(preview.locator('[data-status="error"]')).toHaveCount(0);
   await expect(preview.locator('[data-status="ready"]').filter({ hasText: '팀 이름 없는 하키 일정' })).toHaveCount(1);
-  await page.getByRole('button', { name: '기록 10개 넣기' }).click();
+  await page.getByRole('button', { name: '기록 11개 넣기' }).click();
   await expectPath(page, '/calendar?month=2025-08');
   const data = await readData(page);
-  expect(data.records).toHaveLength(10);
+  expect(data.records).toHaveLength(11);
   expect(data.records.filter((record) => record.teamId === 'team-b')).toHaveLength(6);
   const queens = data.teams.find((team) => team.name === '퀸즈');
+  // 퀸즈 스케이팅은 훈련 (하키팀 이름이 있어도 훈련 항목이 적혀 있으면)
+  expect(data.records.find((record) => record.date === '2025-06-01')).toMatchObject({ kind: 'training', teamId: queens?.id });
   expect(data.records.find((record) => record.date === '2025-04-05')).toMatchObject({ kind: 'match', teamId: queens?.id, opponentName: '레드윙즈', myScore: 3, opponentScore: 2, totalMinutes: 60 });
   expect(data.records.find((record) => record.date === '2025-04-10')).toMatchObject({ teamId: 'team-b', totalMinutes: 90, memo: '레슨' });
   expect(data.records.find((record) => record.date === '2025-03-22')).toMatchObject({ teamId: 'team-a', totalMinutes: 90, memo: '토요일로' });

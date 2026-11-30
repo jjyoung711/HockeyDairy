@@ -10,7 +10,7 @@ interface OpponentPickerProps {
   describedBy?: string;
 }
 
-/** 처음에는 이름을 입력하고, 다음부터는 이전에 입력한 상대 팀 중에서 고른다. */
+/** 이전에 입력한 상대 팀에서 고르거나, 글자를 치면 하키팀 목록에서 그 글자로 시작하는 팀을 고른다. */
 export function OpponentPicker({ inputId, value, onChange, suggestions, invalid, describedBy }: OpponentPickerProps) {
   return (
     <NameSuggestionInput
@@ -20,7 +20,8 @@ export function OpponentPicker({ inputId, value, onChange, suggestions, invalid,
       suggestions={suggestions}
       placeholder="상대 팀 (몰라도 돼요)"
       maxLength={DATA_LIMITS.opponentName}
-      suggestionLabel="이전에 입력한 상대 팀"
+      suggestionLabel="상대 팀 고르기"
+      searchDirectory
       newHint="새 상대 팀"
       invalid={invalid}
       describedBy={describedBy}

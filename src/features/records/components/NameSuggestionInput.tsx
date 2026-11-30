@@ -1,4 +1,5 @@
 import { cx } from '../../../components/ui/cx';
+import { searchTeamDirectory } from '../../../domain/teamDirectory';
 import { findSameName, nameKey, normalizeName } from '../../../utils/text';
 import '../records.css';
 
@@ -15,6 +16,8 @@ interface NameSuggestionInputProps {
   newHint: string;
   invalid?: boolean;
   describedBy?: string;
+  /** 입력하면 하키팀 목록에서도 그 글자로 시작하는 팀을 보여준다 */
+  searchDirectory?: boolean;
 }
 
 const MAX_CHIPS = 8;
@@ -32,10 +35,14 @@ export function NameSuggestionInput({
   newHint,
   invalid,
   describedBy,
+  searchDirectory,
 }: NameSuggestionInputProps) {
   const query = nameKey(value);
   const exact = findSameName(suggestions, value);
-  const chips = (query ? suggestions.filter((name) => nameKey(name).includes(query)) : suggestions).slice(0, MAX_CHIPS);
+  const used = (query ? suggestions.filter((name) => nameKey(name).includes(query)) : suggestions).slice(0, MAX_CHIPS);
+  // 하키팀 목록: '블'만 쳐도 '블'로 시작하는 팀이 모두 뜬다 (이미 위에 있는 이름은 빼고)
+  const found = searchDirectory && query ? searchTeamDirectory(value).map((team) => team.name).filter((name) => !used.some((item) => nameKey(item) === nameKey(name))) : [];
+  const chips = [...used, ...found];
   const hintId = `${inputId}-hint`;
   const hasValue = normalizeName(value).length > 0;
   const hintText = exact ? existingHint : newHint;
@@ -62,7 +69,7 @@ export function NameSuggestionInput({
         }}
       />
       {chips.length > 0 ? (
-        <div className="chip-row name-suggest-chips" role="group" aria-label={suggestionLabel}>
+        <div className="chip-row name-suggest-chips" role="group" aria-label={suggestionLabel} data-testid={`${inputId}-suggestions`}>
           {chips.map((name) => (
             <button
               key={name}

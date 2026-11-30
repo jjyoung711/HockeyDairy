@@ -1,7 +1,9 @@
 import type { Team } from '../../../domain/types';
 import { daysInMonth, pad2, type LocalDateKey } from '../../../utils/localDate';
 import { MATCH_DEFAULT_MINUTES } from '../../../domain/recordKinds';
-import { looksLikeMatch, namePattern } from './parseRecordText';
+import { compactKey, opponentDirectoryNames } from '../../../domain/teamDirectory';
+import { TRAINING_SKILLS } from '../../../domain/trainingSkills';
+import { looksLikeMatch, namePattern, spaceOut } from './parseRecordText';
 import { isZip, unzip } from './unzip';
 
 /**
@@ -72,7 +74,7 @@ const MAX_OCCURRENCES = 4000;
 /** 다른 운동의 경기·대회는 하키로 보지 않는다 */
 const OTHER_SPORT = /축구|풋살|야구|농구|배구|테니스|골프|배드민턴|볼링|수영|탁구|마라톤|러닝|요가|필라테스|스키|보드|e스포츠|롤|lol/iu;
 /** 하키가 아닌 훈련·경기·대회 (헬스 PT, 예비군 훈련, 교회 일정…) */
-const NOT_HOCKEY = /\bPT\b|헬스|크로스핏|예비군|민방위|소방|대피|교회|예배|성경|찬양|기도|수련회|성당|미사|법회/iu;
+const NOT_HOCKEY = /\bPT\b|헬스|크로스핏|예비군|민방위|소방|대피|교회|예배|성경|찬양|기도|수련회|성당|미사|법회|콘서트|공연|뮤지컬|영화|전시|팬미팅/iu;
 /**
  * 캘린더에서 하키 일정으로 보는 말. 이 말이나 등록된 팀 이름이 있는 일정만 가져온다.
  * 하키·아이스하키·하키 훈련·하키 게임·한돈배, 그리고 훈련·경기·대회 (다른 운동·교회·예비군 같은 말이 같이 있으면 뺀다)
@@ -80,11 +82,75 @@ const NOT_HOCKEY = /\bPT\b|헬스|크로스핏|예비군|민방위|소방|대피
 const CALENDAR_HOCKEY = /하키|hockey|한돈배/iu;
 const CALENDAR_GENERIC = /(?:훈련|경기|대회)(?![가-힣])/u;
 
-/** 일정 제목이 하키 일정인지 (팀 이름 또는 정해 둔 말) */
-export function isHockeyTitle(title: string, teams: readonly Pick<Team, 'name'>[]): boolean {
+/** 훈련으로 보는 말: 훈련·연습·레슨·강습과 훈련 항목 이름 ('퀸즈 스케이팅'은 경기가 아니다) */
+const TRAINING_WORD = new RegExp(
+  ['훈련', '연습', '레슨', '강습', ...TRAINING_SKILLS.filter((skill) => skill.id !== 'other').map((skill) => skill.label)].map((word) => [...word.replace(/\s+/gu, '')].join('\\s*')).join('|'),
+  'u',
+);
+const SCORE_TEXT = /(^|[^\d])(\d{1,3}\s*(?::|：|대)\s*\d{1,3})(?!\d)/u;
+const ALL_DIRECTORY = opponentDirectoryNames([]);
+
+interface NameHit {
+  text: string;
+  start: number;
+  end: number;
+}
+
+function findName(text: string, name: string, suffix = ''): NameHit | null {
+  const match = namePattern(name, suffix).exec(text);
+  if (!match) return null;
+  const start = match.index + (match[1] ?? '').length;
+  const end = start + (match[2] ?? '').length;
+  return { text: text.slice(start, end), start, end };
+}
+
+/** 제목에 있는 하키팀 목록 이름 (긴 이름부터 찾고, 겹치면 뺀다), 앞에 나온 순서대로 */
+function directoryHits(text: string, names: readonly string[]): NameHit[] {
+  const hits: NameHit[] = [];
+  for (const name of names) {
+    const found = findName(text, name);
+    // 띄어쓰기를 다르게 적었어도 목록의 이름으로 ('부산블루윙스' → '부산 블루윙스')
+    const hit = found && compactKey(found.text) === compactKey(name) ? { ...found, text: name } : found;
+    if (hit && !hits.some((other) => hit.start < other.end && other.start < hit.end)) hits.push(hit);
+  }
+  return hits.sort((a, b) => a.start - b.start);
+}
+
+/** 일정 제목이 하키 일정인지 (내 팀 이름, 하키팀 목록 이름, 정해 둔 말). 띄어쓰기는 상관없다. */
+export function isHockeyTitle(rawTitle: string, teams: readonly Pick<Team, 'name'>[]): boolean {
+  const title = spaceOut(rawTitle);
   if (teams.some((team) => namePattern(team.name, '(?:\\s*팀)?').test(title))) return true;
   if (CALENDAR_HOCKEY.test(title)) return true;
-  return CALENDAR_GENERIC.test(title) && !OTHER_SPORT.test(title) && !NOT_HOCKEY.test(title);
+  if (OTHER_SPORT.test(title) || NOT_HOCKEY.test(title)) return false;
+  return CALENDAR_GENERIC.test(title) || directoryHits(title, ALL_DIRECTORY).length > 0;
+}
+
+/**
+ * 제목에 내 팀이 아닌 하키팀 이름이 있으면 경기로: '내 팀 경기 vs 상대 점수 나머지'로 다시 적어 상대·점수를 정확히 읽게 한다.
+ * 내 팀이 안 보이고 하키팀 이름이 둘이면 앞이 내 팀, 뒤가 상대. 하나면 상대 (내 팀은 팀 미정).
+ * '트리걸스 훈련'처럼 훈련·연습이라고만 적었거나, 'A vs B'로 직접 적었으면 다시 적지 않는다.
+ */
+function matchTitle(summary: string, teams: readonly Team[], ownTeam: Team | null, hasFiller: boolean): string | null {
+  if (TRAINING_WORD.test(summary) && !looksLikeMatch(summary)) return null;
+  // 'A vs B'라고 직접 적었으면 그대로 읽는다 (vs 앞이 내 팀, 뒤가 상대)
+  if (/(^|[\s(])vs\.?(?=\s|$)/iu.test(summary)) return null;
+  const opponents = directoryHits(summary, opponentDirectoryNames(teams.map((team) => team.name)));
+  if (opponents.length === 0) return null;
+  const mine = ownTeam ? findName(summary, ownTeam.name, '(?:\\s*팀)?') : null;
+  let own: NameHit | null = mine;
+  let opponent = opponents[0] as NameHit;
+  if (!mine && !hasFiller && opponents.length >= 2) {
+    own = opponents[0] as NameHit;
+    opponent = opponents[1] as NameHit;
+  }
+  let rest = summary;
+  for (const hit of [own, opponent].filter((item): item is NameHit => item !== null).sort((a, b) => b.start - a.start)) {
+    rest = `${rest.slice(0, hit.start)} ${rest.slice(hit.end)}`;
+  }
+  const score = SCORE_TEXT.exec(rest);
+  if (score) rest = `${rest.slice(0, score.index + (score[1] ?? '').length)} ${rest.slice(score.index + score[0].length)}`;
+  rest = rest.replace(/(^|\s)(?:vs\.?|경기)(?=\s|$)/giu, ' ').replace(/\s+/gu, ' ').trim();
+  return [own?.text, '경기 vs', opponent.text, score?.[2], rest || undefined].filter(Boolean).join(' ');
 }
 
 // ---------- 파일 ----------
@@ -353,7 +419,8 @@ export function calendarToLines(files: readonly CalendarFile[], options: { teams
         ignored += 1;
         continue;
       }
-      const summary = event.summary;
+      // 띄어쓰기 여부와 상관없이 읽도록 붙여 쓴 말을 띄운다 ('블랙핑크경기' → '블랙핑크 경기')
+      const summary = spaceOut(event.summary);
       const ownTeam = findTeam(summary);
       // 팀 이름이 없으면 하키·아이스하키·한돈배·훈련·경기·대회가 있는 일정만 (교회 예배·헬스 PT 같은 건 뺀다)
       const hockey = ownTeam !== null || calendarTeam !== null || isHockeyTitle(summary, []);
@@ -364,15 +431,17 @@ export function calendarToLines(files: readonly CalendarFile[], options: { teams
       // 제목에 팀이 없으면 캘린더 이름의 팀
       const filler = ownTeam ? null : calendarTeam;
       // 일정 길이와 상관없이 훈련은 1시간 30분, 경기는 1시간 (제목에 시간을 적었으면 그대로)
-      const hasOwnTime = /\d\s*(?:시간|분)/u.test(summary);
-      const fixedTime = hasOwnTime ? undefined : looksLikeMatch(summary) ? `${MATCH_DEFAULT_MINUTES / 60}시간` : CALENDAR_TRAINING_TIME;
+      // 내 팀이 아닌 하키팀 이름이 있으면 경기로 다시 적는다
+      const title = matchTitle(summary, options.teams, ownTeam, filler !== null) ?? summary;
+      const hasOwnTime = /\d\s*(?:시간|분)/u.test(title);
+      const fixedTime = hasOwnTime ? undefined : looksLikeMatch(title) ? `${MATCH_DEFAULT_MINUTES / 60}시간` : CALENDAR_TRAINING_TIME;
       const expanded = expandDates(event, options.today);
       future += expanded.future;
       const skip = event.rrule ? moved.get(event.uid) : undefined;
       for (const date of expanded.dates) {
         if (skip?.has(date)) continue;
-        const parts = [slashDate(date), filler?.name, summary || undefined, fixedTime];
-        rows.push({ date, line: parts.filter(Boolean).join(' '), key: `${event.uid || summary}@${date}` });
+        const parts = [slashDate(date), filler?.name, title || undefined, fixedTime];
+        rows.push({ date, line: parts.filter(Boolean).join(' '), key: `${event.uid || event.summary}@${date}` });
       }
     }
   }

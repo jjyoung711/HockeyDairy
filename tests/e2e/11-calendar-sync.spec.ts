@@ -105,7 +105,8 @@ test('캘린더 제목에 "블랙핑크 트리걸스 3:0"처럼 점수를 나중
   await page.getByRole('button', { name: '지금 확인' }).click();
   await expect(page.getByText('캘린더에서 기록 1개를 가져왔어요')).toBeVisible();
   let data = await readData(page);
-  expect(data.records[0]).toMatchObject({ kind: 'training', totalMinutes: 90 });
+  // 트리걸스는 하키팀 목록에 있어 점수 전에도 경기
+  expect(data.records[0]).toMatchObject({ kind: 'match', totalMinutes: 60, opponentName: '트리걸스', myScore: null });
 
   title = '블랙핑크 트리걸스 3:0';
   await page.getByRole('button', { name: '지금 확인' }).click();

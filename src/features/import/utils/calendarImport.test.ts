@@ -63,6 +63,35 @@ describe('구글 캘린더 내보내기 파일', () => {
     ]);
   });
 
+  it('하키팀 목록에 있는 다른 팀 이름이 있으면 하키 경기로 읽는다 (띄어쓰기 상관없이)', () => {
+    const titles = ['트리걸스', '블랙핑크 부산블루윙스 2:1', '블랙핑크경기 vs 서울대캐피탈스', '그리핀스 친선', '트리걸스 훈련', '블랙핑크훈련', '하키게임', '크러쉬 콘서트', '버팔로 윙스 3:3'];
+    const ics = ['BEGIN:VCALENDAR', ...titles.flatMap((title, index) => ['BEGIN:VEVENT', `UID:d${index}`, `DTSTART;VALUE=DATE:202502${String(index + 10)}`, `SUMMARY:${title}`, 'END:VEVENT']), 'END:VCALENDAR'].join('\n');
+    const result = calendarToLines([{ name: 'a.ics', text: ics }], { teams, today });
+    const lines = result.rows.map((row) => row.line.replace(/^\S+ /u, ''));
+    expect(lines).toEqual([
+      '경기 vs 트리걸스 1시간',
+      '블랙핑크 경기 vs 부산 블루윙스 2:1 1시간',
+      '블랙핑크 경기 vs 서울대캐피탈스 1시간',
+      '경기 vs 그리핀스 친선 1시간',
+      '트리걸스 훈련 1시간 30분',
+      '블랙핑크 훈련 1시간 30분',
+      '하키 게임 1시간',
+      '경기 vs 버팔로윙스 3:3 1시간',
+    ]);
+    const parsed = parseRecordText(result.text, { teams, existing: [], today, fallbackTeam: 'undecided' });
+    expect(parsed.rows.map((row) => (row.status === 'ready' ? [row.team.name, row.input.kind, row.input.kind === 'match' ? row.input.opponentName : row.input.memo] : row.status))).toEqual([
+      ['팀 미정', 'match', '트리걸스'],
+      ['블랙핑크', 'match', '부산 블루윙스'],
+      ['블랙핑크', 'match', '서울대 캐피탈스'],
+      ['팀 미정', 'match', '그리핀스'],
+      ['트리걸스', 'training', ''],
+      ['블랙핑크', 'training', ''],
+      ['팀 미정', 'match', '상대 미정'],
+      ['팀 미정', 'match', '버팔로윙스'],
+    ]);
+    expect(parsed.inputs[1]).toMatchObject({ myScore: 2, opponentScore: 1 });
+  });
+
   it('등록된 팀 이름이나 하키·아이스하키가 있는 일정만 고른다 (경기·대회·○○배는 넣고, 축구 경기·야구 대회·PT 훈련·장보기는 뺀다)', async () => {
     const ics = [
       'BEGIN:VCALENDAR',

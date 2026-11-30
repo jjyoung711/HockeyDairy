@@ -289,7 +289,8 @@ export function CalendarSyncPage() {
             </ol>
             <p className="import-guide-title">가져오는 일정</p>
             <ol>
-              <li>내 팀 이름, 하키·아이스하키·한돈배, 훈련·경기·대회가 들어간 일정만</li>
+              <li>내 팀 이름, 하키·아이스하키·한돈배, 훈련·경기·대회가 들어간 일정만 (띄어쓰기 상관없이)</li>
+              <li>다른 하키팀 이름(트리걸스·볼트 등)이 있으면 그 팀과의 경기로</li>
               <li>다른 운동·교회·예비군 일정은 훈련·경기라고 적혀 있어도 빼요</li>
             </ol>
             <p className="import-guide-title">일정 제목 적는 법</p>

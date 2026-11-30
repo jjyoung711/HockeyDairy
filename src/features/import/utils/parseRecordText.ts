@@ -5,6 +5,7 @@ import { TRAINING_SKILLS } from '../../../domain/trainingSkills';
 import { daysInMonth, isSupportedYear, pad2, type LocalDateKey } from '../../../utils/localDate';
 import { findSameName, nameKey, normalizeName } from '../../../utils/text';
 import { guessTeamInput, isUndecidedTeamName, UNDECIDED_TEAM_NAME } from '../../../domain/teamGuess';
+import { opponentDirectoryNames } from '../../../domain/teamDirectory';
 
 /**
  * 붙여 넣은 글을 한 줄에 기록 하나로 읽는다. (퀴즐렛 단어장 붙여 넣기처럼 너그럽게)
@@ -73,9 +74,36 @@ function escapeRegExp(value: string): string {
 }
 
 /** 글자 사이 띄어쓰기를 무시하고 앞뒤가 구분 문자인 이름 */
+const PATTERN_CACHE = new Map<string, RegExp>();
+
 export function namePattern(name: string, suffix = ''): RegExp {
+  const cacheKey = `${name}\u0000${suffix}`;
+  const cached = PATTERN_CACHE.get(cacheKey);
+  if (cached) return cached;
+  const pattern = buildNamePattern(name, suffix);
+  if (PATTERN_CACHE.size < 5000) PATTERN_CACHE.set(cacheKey, pattern);
+  return pattern;
+}
+
+/** 이름 바로 뒤에 붙여 써도 되는 말 ('블랙핑크훈련', '블랙핑크3:0', '블랙핑크vs트리걸스') */
+const GLUED_AFTER = '훈련|경기|연습|레슨|시합|대회|게임|vs|\\d';
+
+function buildNamePattern(name: string, suffix: string): RegExp {
+  // 이름 안의 띄어쓰기는 있어도 없어도 된다 ('블랙 핑크' = '블랙핑크')
   const chars = [...normalizeName(name)].filter((char) => !/\s/u.test(char)).map(escapeRegExp);
-  return new RegExp(`(^|[${SEP}])(${chars.join('\\s*')})${suffix}(?=$|[${SEP}])`, 'iu');
+  return new RegExp(`(^|[${SEP}]|vs\\.?)(${chars.join('\\s*')})${suffix}(?=$|[${SEP}]|${GLUED_AFTER})`, 'iu');
+}
+
+/**
+ * 붙여 쓴 말을 띄어 준다: '하키훈련' → '하키 훈련', '블랙핑크경기' → '블랙핑크 경기', '블랙핑크vs트리걸스' → '블랙핑크 vs 트리걸스'.
+ * ('경기도'·'대회의실'처럼 뒤에 글자가 더 붙은 말은 그대로라 경기로 읽히지 않는다)
+ */
+export function spaceOut(text: string): string {
+  return text
+    .replace(/(?<=[가-힣A-Za-z0-9])(훈련|경기|시합|연습|레슨|대회)/gu, ' $1')
+    .replace(/(하키)(게임)/gu, '$1 $2')
+    .replace(/(?<=[가-힣])(vs\.?)/giu, ' $1')
+    .replace(/(?<=(?:^|[^A-Za-z])vs\.?)(?=[가-힣])/giu, ' ');
 }
 
 function clean(value: string): string {
@@ -273,7 +301,13 @@ function findNewTeam(text: string): { name: string; start: number; end: number }
 
 export function parseRecordText(text: string, options: ImportOptions): ImportParseResult {
   const teamPatterns = options.teams.map((team) => ({ team, pattern: namePattern(team.name, '(?:\\s*팀)?') }));
-  const knownOpponents = [...new Set(options.existing.filter((record) => record.kind === 'match').map((record) => (record.kind === 'match' ? record.opponentName : '')))];
+  // 예전에 만난 상대 + 하키팀 목록(내 팀 빼고): 상대 팀 이름이 여러 낱말이어도('부산 블루윙스') 통째로 알아본다
+  const knownOpponents = [
+    ...new Set([
+      ...options.existing.filter((record) => record.kind === 'match').map((record) => (record.kind === 'match' ? record.opponentName : '')),
+      ...opponentDirectoryNames(options.teams.map((team) => team.name)),
+    ]),
+  ].filter(Boolean);
   const existingKeys = new Set(options.existing.map((record) => `${record.date}|${record.teamId}|${record.kind}`));
   const pastedKeys = new Set<string>();
   const rows: ImportRow[] = [];
@@ -322,7 +356,8 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
       continue;
     }
     if (date.explicitYear) carryYear = date.year;
-    let rest = cut(body, date.start, date.end);
+    // 띄어쓰기 여부와 상관없이 읽도록 붙여 쓴 말을 띄운다
+    let rest = spaceOut(cut(body, date.start, date.end));
 
     let found: { team: Team; start: number; end: number } | null = findTeam(rest, teamPatterns);
     // 등록되지 않은 팀 이름: 새 팀으로 만들거나 팀 미정으로 (원래 이름은 메모에 남긴다)
@@ -420,11 +455,18 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
           }
         }
       } else if (versusHit) {
-        // vs 바로 뒤 낱말이 상대 팀
+        // vs 바로 뒤가 상대 팀: 아는 팀 이름이면 통째로, 아니면 첫 낱말
         const after = clean(strip(body.slice(versusHit.end)));
-        const [head = '', ...tail] = after.split(/\s+/u);
-        opponent = clean(head);
-        memo = clean([clean(strip(body.slice(0, versusHit.start))), ...tail].join(' '));
+        const before = clean(strip(body.slice(0, versusHit.start)));
+        const known = knownOpponents.map((name) => ({ name, hit: find(after, namePattern(name)) })).find((item) => item.hit && item.hit.start === 0);
+        if (known?.hit) {
+          opponent = known.name;
+          memo = clean([before, after.slice(known.hit.end)].join(' '));
+        } else {
+          const [head = '', ...tail] = after.split(/\s+/u);
+          opponent = clean(head);
+          memo = clean([before, ...tail].join(' '));
+        }
       } else {
         // 점수도 vs도 없으면: 예전에 만난 상대 이름이 있을 때만 상대 팀, '경기 ○○'처럼 바로 뒤에 적었을 때도 상대 팀
         const plain = strip(body);
@@ -456,9 +498,10 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
       input = { kind: 'match', date: date.key, teamId: team.id, totalMinutes, memo: memo.slice(0, DATA_LIMITS.memo), opponentName, myScore, opponentScore };
     } else {
       // 달력 제목에 흔한 '하키 훈련', '정기 운동' 같은 말은 메모로 남기지 않는다
-      rest = rest.replace(FILLER_WORDS, '$1');
+      // ('체력훈련'처럼 훈련이 들어간 항목을 먼저 읽고 나서 지운다)
       const skills = readSkills(rest);
-      input = { kind: 'training', date: date.key, teamId: team.id, totalMinutes, memo: [memoPrefix, clean(skills.rest)].filter(Boolean).join(' ').slice(0, DATA_LIMITS.memo), skillMinutes: skills.skillMinutes };
+      const leftover = skills.rest.replace(FILLER_WORDS, '$1');
+      input = { kind: 'training', date: date.key, teamId: team.id, totalMinutes, memo: [memoPrefix, clean(leftover)].filter(Boolean).join(' ').slice(0, DATA_LIMITS.memo), skillMinutes: skills.skillMinutes };
     }
 
     const key = `${input.date}|${input.teamId}|${input.kind}`;
