@@ -16,7 +16,7 @@ export function OpponentStats({ rows }: { rows: readonly OpponentRow[] }) {
             <span className="opponent-name">{row.name}</span>
             <span className="opponent-rate">승률 {formatPercent(row.winRate)}</span>
             <span className="opponent-record">
-              {row.games}경기 · {row.wins}승 {row.draws}무 {row.losses}패
+              {row.games}경기{row.scored > 0 ? ` · ${row.wins}승 ${row.draws}무 ${row.losses}패` : ''}
             </span>
             <ResultBar counts={row} label={`${row.name} 상대 승·무·패`} />
           </li>

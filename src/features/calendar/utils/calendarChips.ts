@@ -1,5 +1,5 @@
 import type { HockeyRecord, RecordKind, Team, TeamId } from '../../../domain/types';
-import { getMatchResult, MATCH_RESULT_LABELS, type MatchResult } from '../../../domain/matchResult';
+import { getMatchResultOrNull, MATCH_RESULT_LABELS, type MatchResult } from '../../../domain/matchResult';
 import { RECORD_KIND_LABELS } from '../../../domain/recordKinds';
 import type { TeamIconId } from '../../../domain/teamIcons';
 import type { LocalDateKey } from '../../../utils/localDate';
@@ -41,8 +41,8 @@ export function buildCalendarChips(
             description: `${teamName} 훈련 ${record.totalMinutes}분`,
           };
         }
-        const outcome = getMatchResult(record.myScore, record.opponentScore);
-        const score = `${record.myScore}:${record.opponentScore}`;
+        const outcome = getMatchResultOrNull(record.myScore, record.opponentScore);
+        const score = outcome ? `${record.myScore}:${record.opponentScore}` : null;
         return {
           recordId: record.id,
           teamName,
@@ -52,7 +52,9 @@ export function buildCalendarChips(
           minutes: record.totalMinutes,
           result: outcome,
           score,
-          description: `${teamName} ${RECORD_KIND_LABELS[record.kind]} ${MATCH_RESULT_LABELS[outcome]} ${record.myScore} 대 ${record.opponentScore}`,
+          description: outcome
+            ? `${teamName} ${RECORD_KIND_LABELS[record.kind]} ${MATCH_RESULT_LABELS[outcome]} ${record.myScore} 대 ${record.opponentScore}`
+            : `${teamName} ${RECORD_KIND_LABELS[record.kind]} ${record.totalMinutes}분 (점수 없음)`,
         };
       }),
     );

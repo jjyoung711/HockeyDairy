@@ -13,14 +13,15 @@ describe('하키 성장', () => {
     expect(hockeyLevel([rec('2026-11-02', 89), rec('2026-11-03', 31)]).xp).toBe(2);
   });
 
-  it('레벨·진행률·다음 단계', () => {
-    expect(levelFromXp(0)).toMatchObject({ level: 1, name: '하키 아기', percent: 0, toNext: 100, nextName: '하키 어린이' });
-    expect(levelFromXp(236)).toMatchObject({ level: 3, name: '하키 청소년', inLevel: 36, percent: 36, toNext: 64, nextName: '하키 어른' });
-    expect(levelFromXp(99)).toMatchObject({ level: 1, percent: 99 });
-    expect(levelFromXp(100)).toMatchObject({ level: 2, percent: 0 });
-    expect(levelFromXp(102)).toMatchObject({ level: 2, percent: 2 });
-    expect(levelFromXp(699)).toMatchObject({ level: 7, name: '하키 어르신', percent: 99 });
-    expect(levelFromXp(700)).toMatchObject({ level: 8, name: '하키 선인', percent: 100, max: true, nextName: null });
-    expect(levelFromXp(705)).toMatchObject({ level: 8, xp: 705, max: true });
+  it('레벨: 0 · 100 · 500 · 1000 · 1500 · 2000 · 2500 · 3000 XP, 진행률은 단계 안에서', () => {
+    expect(levelFromXp(0)).toMatchObject({ level: 1, name: '하키 아기', percent: 0, inLevel: 0, levelSize: 100, toNext: 100, nextName: '하키 어린이' });
+    expect(levelFromXp(99)).toMatchObject({ level: 1, percent: 99, toNext: 1 });
+    expect(levelFromXp(100)).toMatchObject({ level: 2, name: '하키 어린이', percent: 0, inLevel: 0, levelSize: 400 });
+    expect(levelFromXp(236)).toMatchObject({ level: 2, inLevel: 136, levelSize: 400, percent: 34, toNext: 264, nextName: '하키 청소년' });
+    expect(levelFromXp(500)).toMatchObject({ level: 3, name: '하키 청소년', levelSize: 500 });
+    expect(levelFromXp(1250)).toMatchObject({ level: 4, name: '하키 어른', inLevel: 250, percent: 50 });
+    expect(levelFromXp(2999)).toMatchObject({ level: 7, name: '하키 어르신', percent: 99, toNext: 1 });
+    expect(levelFromXp(3000)).toMatchObject({ level: 8, name: '하키 선인', percent: 100, max: true, nextName: null });
+    expect(levelFromXp(3105)).toMatchObject({ level: 8, xp: 3105, max: true });
   });
 });

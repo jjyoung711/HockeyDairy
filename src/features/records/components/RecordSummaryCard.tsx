@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { HockeyRecord, Team } from '../../../domain/types';
-import { getMatchResult } from '../../../domain/matchResult';
+import { getMatchResultOrNull } from '../../../domain/matchResult';
 import { TRAINING_SKILLS } from '../../../domain/trainingSkills';
 import { getTrainingAllocation } from '../../../domain/trainingTime';
 import { formatHoursMinutes } from '../../../utils/formatDuration';
@@ -48,10 +48,19 @@ export function RecordSummaryCard({ record, team, onSelect }: RecordSummaryCardP
         trainingSummary(record) ? <span className="record-card-detail">{trainingSummary(record)}</span> : null
       ) : (
         <span className="record-card-versus">
-          <MatchResultBadge result={getMatchResult(record.myScore, record.opponentScore)} />
-          <b className="record-card-score">
-            {record.myScore} : {record.opponentScore}
-          </b>
+          {(() => {
+            const result = getMatchResultOrNull(record.myScore, record.opponentScore);
+            return result ? (
+              <>
+                <MatchResultBadge result={result} />
+                <b className="record-card-score">
+                  {record.myScore} : {record.opponentScore}
+                </b>
+              </>
+            ) : (
+              <span className="kind-badge kind-badge--match">경기</span>
+            );
+          })()}
           <span className="record-card-opponent">{record.opponentName}</span>
         </span>
       )}

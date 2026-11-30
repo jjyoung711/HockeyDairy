@@ -170,7 +170,9 @@ function parseRecord(raw: unknown, label: string, teamIds: ReadonlySet<string>, 
   }
   const opponentName = readName(raw.opponentName, DATA_LIMITS.opponentName);
   if (opponentName === null) errors.add(`${label}: 상대 팀 이름이 올바르지 않아요.`);
-  if (!isIntegerInRange(raw.myScore, 0, DATA_LIMITS.maxScore) || !isIntegerInRange(raw.opponentScore, 0, DATA_LIMITS.maxScore)) {
+  // 점수는 선택: 둘 다 없거나(null·빠짐) 둘 다 0 이상의 정수
+  const noScore = (raw.myScore === null || raw.myScore === undefined) && (raw.opponentScore === null || raw.opponentScore === undefined);
+  if (!noScore && (!isIntegerInRange(raw.myScore, 0, DATA_LIMITS.maxScore) || !isIntegerInRange(raw.opponentScore, 0, DATA_LIMITS.maxScore))) {
     errors.add(`${label}: 점수는 0 이상의 정수여야 해요.`);
   }
   if (!isLegacyTournament && 'tournamentName' in raw) errors.add(`${label}: 경기 기록에 알 수 없는 항목이 있어요.`);
@@ -186,8 +188,8 @@ function parseRecord(raw: unknown, label: string, teamIds: ReadonlySet<string>, 
     teamId: common.teamId,
     totalMinutes: common.totalMinutes,
     opponentName: opponentName as string,
-    myScore: raw.myScore as number,
-    opponentScore: raw.opponentScore as number,
+    myScore: noScore ? null : (raw.myScore as number),
+    opponentScore: noScore ? null : (raw.opponentScore as number),
     memo,
     createdAt: common.createdAt,
     updatedAt: common.updatedAt,

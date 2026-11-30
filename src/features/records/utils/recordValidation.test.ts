@@ -72,10 +72,13 @@ describe('validateRecordDraft', () => {
     if (result.ok) expect(result.input).toEqual({ kind: 'training', date: '2026-11-21', teamId: 'team-a', totalMinutes: 90, memo: '', skillMinutes: { shooting: 20, goalie: 0 } });
   });
 
-  it('점수 미입력은 0:0으로 저장하지 않는다', () => {
+  it('점수는 선택: 둘 다 비우면 점수 없이 저장, 하나만 넣으면 안내 (0:0으로 채우지 않는다)', () => {
     const result = validateRecordDraft(draft({ kind: 'match', opponentName: '레드윙즈', myScore: null, opponentScore: 0 }), context);
     expect(result.ok).toBe(false);
-    expect(result.errors.score).toBe('내 팀 점수를 입력해주세요.');
+    expect(result.errors.score).toBe('내 팀 점수도 넣거나, 둘 다 비워 주세요.');
+    const none = validateRecordDraft(draft({ kind: 'match', opponentName: '레드윙즈', myScore: null, opponentScore: null }), context);
+    expect(none.ok).toBe(true);
+    if (none.ok && none.input.kind === 'match') expect([none.input.myScore, none.input.opponentScore]).toEqual([null, null]);
     const zero = validateRecordDraft(draft({ kind: 'match', opponentName: '레드윙즈', myScore: 0, opponentScore: 0 }), context);
     expect(zero.ok).toBe(true);
   });

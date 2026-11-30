@@ -71,8 +71,9 @@ export interface TrainingRecord extends RecordBase {
 export interface MatchRecord extends RecordBase {
   kind: 'match';
   opponentName: string;
-  myScore: number;
-  opponentScore: number;
+  /** 점수는 선택: 둘 다 있거나 둘 다 null (모르면 비워 둔다) */
+  myScore: number | null;
+  opponentScore: number | null;
 }
 
 /** 판별 유니온: kind에 따라 허용되는 필드가 정해진다. 승패·미분류 시간은 저장하지 않고 계산한다. */
@@ -110,8 +111,9 @@ export interface TrainingRecordInput extends RecordInputBase {
 export interface MatchRecordInput extends RecordInputBase {
   kind: 'match';
   opponentName: string;
-  myScore: number;
-  opponentScore: number;
+  /** 점수는 선택: 둘 다 있거나 둘 다 null (모르면 비워 둔다) */
+  myScore: number | null;
+  opponentScore: number | null;
 }
 
 /** 폼이 저장을 요청할 때 넘기는 값. 선택한 종류의 필드만 담는다. */

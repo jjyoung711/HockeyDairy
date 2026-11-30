@@ -1,5 +1,5 @@
 import { isMatchRecord, type HockeyRecord, type MatchRecord, type SkillId, type Team, type TeamId } from '../../../domain/types';
-import { getMatchResult, type MatchResult } from '../../../domain/matchResult';
+import { getMatchResultOrNull, type MatchResult } from '../../../domain/matchResult';
 import type { TeamIconId } from '../../../domain/teamIcons';
 import type { MatchTeamFilter } from '../../../domain/statisticsFilters';
 import { TRAINING_SKILLS, UNCLASSIFIED_LABEL } from '../../../domain/trainingSkills';
@@ -16,6 +16,8 @@ import { nameKey } from '../../../utils/text';
 
 export interface ResultCounts {
   games: number;
+  /** 점수를 적은 경기 수 (승·무·패와 비율의 기준) */
+  scored: number;
   wins: number;
   losses: number;
   draws: number;
@@ -76,9 +78,10 @@ export interface MatchHistoryRow {
   teamColor: string;
   teamIcon: TeamIconId;
   opponentName: string;
-  myScore: number;
-  opponentScore: number;
-  result: MatchResult;
+  myScore: number | null;
+  opponentScore: number | null;
+  /** 점수가 없으면 null */
+  result: MatchResult | null;
   minutes: number;
   createdAt: string;
 }
@@ -199,19 +202,21 @@ export function filterGames(records: readonly HockeyRecord[], filters: { matchTe
   );
 }
 
-export function computeResultCounts(games: readonly { myScore: number; opponentScore: number }[]): ResultCounts {
+/** 경기 수는 모든 경기, 승·무·패와 비율은 점수를 적은 경기만 */
+export function computeResultCounts(games: readonly { myScore: number | null; opponentScore: number | null }[]): ResultCounts {
   let wins = 0;
   let losses = 0;
   let draws = 0;
   for (const game of games) {
-    const result = getMatchResult(game.myScore, game.opponentScore);
+    const result = getMatchResultOrNull(game.myScore, game.opponentScore);
     if (result === 'win') wins += 1;
     else if (result === 'loss') losses += 1;
-    else draws += 1;
+    else if (result === 'draw') draws += 1;
   }
-  const total = games.length;
+  const total = wins + losses + draws;
   return {
-    games: total,
+    games: games.length,
+    scored: total,
     wins,
     losses,
     draws,
@@ -252,7 +257,7 @@ export function buildMatchHistory(games: readonly MatchRecord[], teamsById: Read
       opponentName: game.opponentName,
       myScore: game.myScore,
       opponentScore: game.opponentScore,
-      result: getMatchResult(game.myScore, game.opponentScore),
+      result: getMatchResultOrNull(game.myScore, game.opponentScore),
       minutes: game.totalMinutes,
       createdAt: game.createdAt,
     };

@@ -277,19 +277,16 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
     let input: RecordInput;
 
     if (score || matchWord || versus) {
-      if (!score) {
-        error('경기는 점수가 있어야 해요 (예: 경기 레드윙즈 3:2)');
-        continue;
-      }
-      const myScore = Number(score.groups[0]);
-      const opponentScore = Number(score.groups[1]);
-      if (myScore > DATA_LIMITS.maxScore || opponentScore > DATA_LIMITS.maxScore) {
+      // 점수는 선택: 없으면 상대 팀만 읽는다 (예: 경기 레드윙즈)
+      const myScore = score ? Number(score.groups[0]) : null;
+      const opponentScore = score ? Number(score.groups[1]) : null;
+      if ((myScore ?? 0) > DATA_LIMITS.maxScore || (opponentScore ?? 0) > DATA_LIMITS.maxScore) {
         error(`점수는 ${DATA_LIMITS.maxScore}점까지 적을 수 있어요`);
         continue;
       }
       // 점수 앞(경기/vs 뒤)이 상대 팀, 비어 있으면 점수 바로 뒤 첫 낱말
-      let before = rest.slice(0, score.start);
-      let after = rest.slice(score.end);
+      let before = score ? rest.slice(0, score.start) : '';
+      let after = score ? rest.slice(score.end) : rest;
       for (const pattern of [MATCH_WORD, VERSUS]) {
         let hit = find(before, pattern);
         while (hit) {
@@ -305,7 +302,7 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
       let opponent = clean(before);
       let memo = clean(after);
       if (!opponent && memo) {
-        // 점수 뒤에 적었으면: 예전에 만난 상대 이름(띄어쓰기 무시)이 앞에 있으면 그 이름, 아니면 첫 낱말
+        // 점수 뒤에 적었거나 점수가 없으면: 예전에 만난 상대 이름(띄어쓰기 무시)이 앞에 있으면 그 이름, 아니면 첫 낱말
         const known = knownOpponents.map((name) => ({ name, hit: find(memo, namePattern(name)) })).find((item) => item.hit && item.hit.start === 0);
         if (known?.hit) {
           opponent = known.name;
@@ -317,7 +314,7 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
         }
       }
       if (!opponent) {
-        error('상대 팀 이름이 없어요 (예: 경기 레드윙즈 3:2)');
+        error('상대 팀 이름이 없어요 (예: 경기 레드윙즈)');
         continue;
       }
       if (opponent.length > DATA_LIMITS.opponentName) {

@@ -93,13 +93,15 @@ describe('이전 기록 붙여 넣기', () => {
       '아직 오지 않은 날짜예요',
       '등록된 팀이 아니에요 · 볼트',
       '팀 이름이 없어요',
-      '경기는 점수가 있어야 해요 (예: 경기 레드윙즈 3:2)',
+      'ready',
       '이미 달력에 있어요',
       'ready',
       '위에 같은 날·같은 팀 기록이 있어요',
       '이미 달력에 있어요',
     ]);
-    expect(result).toMatchObject({ readyCount: 1, skippedCount: 3, errorCount: 6 });
+    expect(result).toMatchObject({ readyCount: 2, skippedCount: 3, errorCount: 5 });
+    // 점수 없는 경기도 상대 팀만으로 들어간다
+    expect(result.inputs[0]).toMatchObject({ kind: 'match', date: '2026-11-02', opponentName: '레드윙즈', myScore: null, opponentScore: null });
     expect(result.rows[1]?.line).toBe(2);
   });
 

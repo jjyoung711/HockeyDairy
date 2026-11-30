@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cx } from '../../components/ui/cx';
-import { hockeyLevel, levelFromXp, type HockeyLevel } from '../../domain/hockeyLevel';
+import { hockeyLevel, LEVEL_NAMES, levelFromXp, levelStart, type HockeyLevel } from '../../domain/hockeyLevel';
 import type { HockeyRecord } from '../../domain/types';
 import { prefersReducedMotion } from '../../hooks/useMediaQuery';
 import level1 from '../../assets/levels/level-01.png';
@@ -88,12 +88,12 @@ export function GrowthCard({ records }: { records: readonly HockeyRecord[] }) {
 
   useEffect(() => () => timers.current.forEach((id) => window.clearTimeout(id)), []);
 
-  const shown = levelFromXp(Math.max(0, (display.level - 1) * 100));
-  const name = shown.name;
+  const name = LEVEL_NAMES[display.level - 1] as string;
   const isMax = display.level === 8;
-  // 바 아래 글: 화면에 보이는 단계 기준 (차오르는 중에도 어긋나지 않게)
-  const inLevel = display.level === target.level ? target.inLevel : Math.round(display.percent);
-  const toNext = 100 - inLevel;
+  // 바 아래 글: 화면에 보이는 단계 기준 (단계를 넘어 차오르는 중에는 앞 단계를 꽉 채운 값)
+  const levelSize = isMax ? 0 : levelStart(display.level + 1) - levelStart(display.level);
+  const inLevel = display.level === target.level ? target.inLevel : levelSize;
+  const toNext = levelSize - inLevel;
 
   return (
     <section className="growth-card" aria-labelledby="growth-title" data-testid="growth-card">
@@ -130,16 +130,14 @@ export function GrowthCard({ records }: { records: readonly HockeyRecord[] }) {
       </div>
       {isMax ? null : (
         <div className="xp-foot">
-          <span data-testid="xp-in-level">{inLevel} / 100 XP</span>
+          <span data-testid="xp-in-level">
+            {inLevel.toLocaleString('ko-KR')} / {levelSize.toLocaleString('ko-KR')} XP
+          </span>
           <span data-testid="xp-to-next">
-            {LEVEL_NEXT[display.level]}까지 {toNext} XP
+            {LEVEL_NAMES[display.level]}까지 {toNext.toLocaleString('ko-KR')} XP
           </span>
         </div>
       )}
     </section>
   );
 }
-
-const LEVEL_NEXT: Record<number, string> = Object.fromEntries(
-  Array.from({ length: 7 }, (_, index) => [index + 1, levelFromXp((index + 1) * 100).name]),
-);

@@ -114,7 +114,7 @@ test('체크만 기록: 항목만 고르고 저장, 설정은 다음 기록에�
   await expect(skillStats).toContainText('시간도 적기');
 });
 
-test('같은 날 여러 기록: 점수 미입력 차단, 자동 결과, 상대 팀 중복 방지, 연속 저장에도 1건', async ({ page }) => {
+test('같은 날 여러 기록: 한쪽 점수만 넣으면 안내, 자동 결과, 상대 팀 중복 방지, 연속 저장에도 1건', async ({ page }) => {
   await seed(page, appData());
   await page.goto('/calendar?month=2026-11');
   await openDay(page, '2026-11-22');
@@ -127,10 +127,10 @@ test('같은 날 여러 기록: 점수 미입력 차단, 자동 결과, 상대 �
   await expect(editor(page).locator('.scoreboard')).toContainText('레드윙즈');
   await expect(page.getByTestId('match-result')).toHaveText('VS');
 
-  await editor(page).getByRole('button', { name: '저장' }).click();
-  await expect(editor(page)).toContainText('양 팀 점수를 모두 입력해주세요.');
-
+  // 점수는 선택이지만 한쪽만 넣으면 안내
   for (let index = 0; index < 3; index += 1) await page.getByRole('button', { name: '블랙핑크 점수 1점 올리기' }).click();
+  await editor(page).getByRole('button', { name: '저장' }).click();
+  await expect(editor(page)).toContainText('상대 팀 점수도 넣거나, 둘 다 비워 주세요.');
   await page.getByRole('button', { name: '레드윙즈 점수 1점 올리기' }).click();
   await page.getByRole('button', { name: '레드윙즈 점수 1점 올리기' }).click();
   await expect(page.getByTestId('match-result')).toContainText('승');
@@ -207,4 +207,22 @@ test('기록 종류를 바꿔도 공통 입력은 유지, 수정·삭제 후 달
   await daySheet(page).getByRole('button', { name: '닫기' }).click();
   await expect(page.locator('[data-date="2026-11-10"] .cal-chip')).toHaveCount(0);
   await expect(page.getByTestId('overview-stats')).toContainText('2026년 기록이 아직 없어요');
+});
+
+test('경기 점수는 몰라도 저장된다: 달력은 빨간 박스에 시간, 통계는 점수 없음으로 따로 센다', async ({ page }) => {
+  await seed(page, appData());
+  await page.goto('/calendar?month=2026-11&panel=record&date=2026-11-12&recordId=new');
+  await page.getByRole('radio', { name: '경기' }).click();
+  await page.getByRole('radio', { name: '블랙핑크' }).click();
+  await page.locator('#record-opponent').fill('레드윙즈');
+  await expect(editor(page)).toContainText('몰라도 돼요');
+  await editor(page).getByRole('button', { name: '저장' }).click();
+  await expectPath(page, '/calendar?month=2026-11&panel=day&date=2026-11-12');
+  await expect(daySheet(page)).toContainText('레드윙즈');
+  await expect(daySheet(page).locator('.kind-badge--match')).toHaveText('경기');
+  const data = await readData(page);
+  expect(data.records.at(-1)).toMatchObject({ kind: 'match', opponentName: '레드윙즈', myScore: null, opponentScore: null });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-date="2026-11-12"] .cal-chip--match')).toContainText('90');
+  await expect(page.getByTestId('noscore-count')).toHaveText('점수 없음 1');
 });

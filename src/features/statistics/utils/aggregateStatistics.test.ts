@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HockeyRecord, Team } from '../../../domain/types';
-import { aggregateStatistics, percentOf } from './aggregateStatistics';
+import { computeResultCounts, aggregateStatistics, percentOf } from './aggregateStatistics';
 
 const stamp = '2026-01-01T00:00:00.000Z';
 const teams: Team[] = [
@@ -97,5 +97,14 @@ describe('aggregateStatistics', () => {
     expect(result.months).toHaveLength(12);
     expect(result.months[10]).toEqual({ month: 11, totalMinutes: 375, trainingMinutes: 210, gameMinutes: 165 });
     expect(result.months[0]?.totalMinutes).toBe(0);
+  });
+
+  it('점수 없는 경기는 경기 수에는 넣고 승·무·패·비율에서는 뺀다', () => {
+    const counts = computeResultCounts([
+      { myScore: 3, opponentScore: 1 },
+      { myScore: null, opponentScore: null },
+      { myScore: 1, opponentScore: 2 },
+    ]);
+    expect(counts).toMatchObject({ games: 3, scored: 2, wins: 1, losses: 1, draws: 0, winRate: 50 });
   });
 });

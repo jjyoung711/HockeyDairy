@@ -47,8 +47,14 @@ export function MatchHistoryList({ rows, onSelect }: MatchHistoryListProps) {
                 </span>
               </span>
               <span className="history-score">
-                {row.myScore}:{row.opponentScore}
-                <MatchResultBadge result={row.result} />
+                {row.result ? (
+                  <>
+                    {row.myScore}:{row.opponentScore}
+                    <MatchResultBadge result={row.result} />
+                  </>
+                ) : (
+                  <span className="history-noscore">점수 없음</span>
+                )}
               </span>
             </button>
           </li>

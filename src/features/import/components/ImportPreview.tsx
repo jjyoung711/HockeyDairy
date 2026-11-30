@@ -1,6 +1,6 @@
 import { TeamIcon } from '../../../components/ui/TeamIcon';
 import { cx } from '../../../components/ui/cx';
-import { getMatchResult } from '../../../domain/matchResult';
+import { getMatchResultOrNull } from '../../../domain/matchResult';
 import { TRAINING_SKILLS } from '../../../domain/trainingSkills';
 import { formatHoursMinutes } from '../../../utils/formatDuration';
 import { formatDateShort } from '../../../utils/localDate';
@@ -20,7 +20,7 @@ function ReadyRow({ row, showYear }: { row: Extract<ImportRow, { status: 'ready'
   }
   if (input.memo) details.push(input.memo);
   if (row.note) details.push(row.note);
-  const result = input.kind === 'match' ? getMatchResult(input.myScore, input.opponentScore) : null;
+  const result = input.kind === 'match' ? getMatchResultOrNull(input.myScore, input.opponentScore) : null;
   return (
     <li className="import-row" data-status="ready" data-line={row.line}>
       <span className="import-date">
@@ -34,7 +34,7 @@ function ReadyRow({ row, showYear }: { row: Extract<ImportRow, { status: 'ready'
           <b className="import-team">{team.name}</b>
           {input.kind === 'match' ? (
             <span className="import-kind import-kind--match">
-              {RESULT_LABEL[result ?? 'draw']} {input.myScore}:{input.opponentScore}
+              {result ? `${RESULT_LABEL[result]} ${input.myScore}:${input.opponentScore}` : '경기'}
             </span>
           ) : null}
           <span className="import-minutes">{formatHoursMinutes(input.totalMinutes)}</span>

@@ -46,8 +46,25 @@ export function MatchFields(props: MatchFieldsProps) {
         ) : null}
       </div>
 
-      {/* 점수판: 양 팀 이름과 점수, 가운데는 VS → 점수를 다 넣으면 승·무·패 */}
+      {/* 점수판: 양 팀 이름과 점수, 가운데는 VS → 점수를 다 넣으면 승·무·패. 점수는 몰라도 저장된다 */}
       <div className="field" id="record-field-score">
+        <div className="field-label-row">
+          <span className="field-label">점수</span>
+          {myScore !== null || opponentScore !== null ? (
+            <button
+              type="button"
+              className="text-btn score-clear"
+              onClick={() => {
+                props.onMyScoreChange(null);
+                props.onOpponentScoreChange(null);
+              }}
+            >
+              점수 지우기
+            </button>
+          ) : (
+            <span className="field-optional">몰라도 돼요</span>
+          )}
+        </div>
         <div className="scoreboard" role="group" aria-label={`${myTeamName} 대 ${opponentLabel} 점수`}>
           <ScorePicker
             id="record-my-score"

@@ -6,7 +6,7 @@ export const RESULT_COLORS = { win: '#13294b', draw: '#b0b8c1', loss: '#cf2e2e' 
 
 /** 승·무·패 비율 막대 (무승부를 가운데에 둔다) */
 export function ResultBar({ counts, label }: { counts: ResultCounts; label: string }) {
-  if (counts.games === 0) return null;
+  if (counts.scored === 0) return null;
   return (
     <SegmentedBar
       variant="thin"
@@ -45,6 +45,11 @@ export function MatchOverview({ counts }: { counts: ResultCounts }) {
         </p>
         <p className="match-record-games">
           <b data-testid="games-count">{counts.games}</b>경기
+          {counts.games > counts.scored ? (
+            <small className="match-noscore" data-testid="noscore-count">
+              점수 없음 {counts.games - counts.scored}
+            </small>
+          ) : null}
         </p>
       </div>
       <ResultBar counts={counts} label="승·무·패 비율" />

@@ -45,9 +45,11 @@ export function validateRecordDraft(draft: RecordDraft, context: RecordValidatio
     if (!opponent) errors.opponent = '상대 팀 이름을 입력해주세요.';
     else if (opponent.length > DATA_LIMITS.opponentName) errors.opponent = `상대 팀 이름은 ${DATA_LIMITS.opponentName}자 이내로 입력해주세요.`;
 
-    if (draft.myScore === null && draft.opponentScore === null) errors.score = '양 팀 점수를 모두 입력해주세요.';
-    else if (draft.myScore === null) errors.score = '내 팀 점수를 입력해주세요.';
-    else if (draft.opponentScore === null) errors.score = '상대 팀 점수를 입력해주세요.';
+    // 점수는 선택: 둘 다 비우거나 둘 다 넣는다
+    if (draft.myScore === null && draft.opponentScore === null) {
+      /* 점수 없이 저장 */
+    } else if (draft.myScore === null) errors.score = '내 팀 점수도 넣거나, 둘 다 비워 주세요.';
+    else if (draft.opponentScore === null) errors.score = '상대 팀 점수도 넣거나, 둘 다 비워 주세요.';
   }
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
@@ -62,8 +64,8 @@ export function validateRecordDraft(draft: RecordDraft, context: RecordValidatio
     return { ok: true, errors, input: { ...base, kind: 'training', skillMinutes: canonicalSkillMinutes(effectiveSkillMinutes(draft)) } };
   }
   const opponentName = findSameName(context.knownOpponents, draft.opponentName) ?? normalizeName(draft.opponentName);
-  const myScore = draft.myScore as number;
-  const opponentScore = draft.opponentScore as number;
+  const myScore = draft.myScore;
+  const opponentScore = draft.opponentScore;
   return { ok: true, errors, input: { ...base, kind: 'match', opponentName, myScore, opponentScore } };
 }
 

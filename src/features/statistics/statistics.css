@@ -613,3 +613,17 @@
   flex: none;
   color: var(--c-ink-4);
 }
+
+.history-noscore {
+  color: var(--c-ink-4);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.match-noscore {
+  display: block;
+  margin-top: 2px;
+  color: var(--c-ink-4);
+  font-size: 12px;
+  font-weight: 600;
+}
