@@ -4,7 +4,7 @@ import { useHockeyData } from '../../state/useHockeyData';
 import { todayDateKey } from '../../utils/localDate';
 import { CALENDAR_FEED_ENABLED, feedDue, fetchFeedText, planFeedSync, readFeed, writeFeed } from './utils/calendarFeed';
 
-export type FeedSyncOutcome = { ok: true; added: number; teams: number } | { ok: false; error: string } | { ok: true; skipped: true };
+export type FeedSyncOutcome = { ok: true; added: number; fixed: number; teams: number } | { ok: false; error: string } | { ok: true; skipped: true };
 
 /** 여러 화면에서 불러도 한 번에 하나만 받아 온다 */
 let running = false;
@@ -39,9 +39,13 @@ export function useCalendarFeedSync(options: { auto: boolean }) {
         const latest = readFeed();
         // 받는 사이에 연결을 끊었거나 바꿨으면 넣지 않는다
         if (!latest || latest.url !== feed.url) return { ok: true, skipped: true };
-        const plan = planFeedSync(text, dataRef.current, latest.seen, todayDateKey());
+        const plan = planFeedSync(text, dataRef.current, latest, todayDateKey());
+        const events = { ...plan.events };
         let added = 0;
         let teams = 0;
+        let fixed = 0;
+        const recordIds: string[] = [];
+        const teamIds: string[] = [];
         if (plan.parsed.readyCount > 0) {
           const saved = await actions.importRecords(
             plan.parsed.inputs,
@@ -51,22 +55,44 @@ export function useCalendarFeedSync(options: { auto: boolean }) {
             writeFeed({ ...latest, lastAttempt: attempt, lastError: saved.error });
             return { ok: false, error: saved.error };
           }
-          const recordIds = saved.value.records.map((record) => record.id);
-          const teamIds = saved.value.teams.map((team) => team.id);
+          // 넣은 기록을 일정에 이어 둔다: 나중에 제목(점수)을 고치면 기록도 고친다
+          saved.value.records.forEach((record, index) => {
+            const key = plan.addKeys[index];
+            const event = key ? events[key] : undefined;
+            if (key && event) events[key] = { ...event, recordId: record.id, stamp: record.updatedAt };
+            recordIds.push(record.id);
+          });
+          teamIds.push(...saved.value.teams.map((team) => team.id));
           added = recordIds.length;
           teams = teamIds.length;
-          toast.show(`캘린더에서 기록 ${added}개를 가져왔어요${teams > 0 ? ` · 새 팀 ${teams}개` : ''}`, {
-            action: {
-              label: '되돌리기',
-              onPress: () => {
-                // 본 일정으로 남겨 두므로 다음에 다시 들어오지 않는다
-                void actions.deleteRecords(recordIds, teamIds).then((undone) => toast.show(undone.ok ? '가져온 기록을 뺐어요' : undone.error, undone.ok ? undefined : { tone: 'error' }));
-              },
-            },
-          });
         }
-        writeFeed({ ...latest, seen: plan.seen, lastSync: attempt, lastAttempt: attempt, lastError: null });
-        return { ok: true, added, teams };
+        // 제목이 바뀐 일정, 나중에 적은 점수
+        for (const update of plan.updates) {
+          const saved = await actions.saveRecord(update.recordId, update.input);
+          if (!saved.ok) continue;
+          fixed += 1;
+          const event = events[update.key];
+          if (event && update.linked) events[update.key] = { ...event, recordId: saved.value.record.id, stamp: saved.value.record.updatedAt };
+        }
+        if (added > 0 || fixed > 0) {
+          const parts = [added > 0 ? `기록 ${added}개를 가져왔어요` : null, fixed > 0 ? `${fixed}개를 고쳤어요` : null, teams > 0 ? `새 팀 ${teams}개` : null].filter(Boolean);
+          toast.show(
+            `캘린더에서 ${parts.join(' · ')}`,
+            added > 0
+              ? {
+                  action: {
+                    label: '되돌리기',
+                    onPress: () => {
+                      // 본 일정으로 남겨 두므로 다음에 다시 들어오지 않는다
+                      void actions.deleteRecords(recordIds, teamIds).then((undone) => toast.show(undone.ok ? '가져온 기록을 뺐어요' : undone.error, undone.ok ? undefined : { tone: 'error' }));
+                    },
+                  },
+                }
+              : undefined,
+          );
+        }
+        writeFeed({ ...latest, events, lastSync: attempt, lastAttempt: attempt, lastError: null });
+        return { ok: true, added, fixed, teams };
       } finally {
         running = false;
       }

@@ -26,7 +26,7 @@ export const IMPORT_MAX_LINES = 3000;
 
 export type ImportRow =
   | { status: 'ready'; line: number; text: string; input: RecordInput; team: Team; note: string | null }
-  | { status: 'skipped'; line: number; text: string; reason: string }
+  | { status: 'skipped'; line: number; text: string; reason: string; /** 이미 있는 기록과 겹쳐 건너뛴 줄이 읽힌 내용 */ input?: RecordInput; team?: Team }
   | { status: 'error'; line: number; text: string; reason: string };
 
 export interface ImportParseResult {
@@ -193,6 +193,16 @@ const SKILL_ALIASES: Partial<Record<SkillId, readonly string[]>> = {
 const SKILL_PATTERNS: readonly { id: SkillId; pattern: RegExp; length: number }[] = TRAINING_SKILLS.flatMap((skill) =>
   [skill.label, ...(SKILL_ALIASES[skill.id] ?? [])].map((name) => ({ id: skill.id, pattern: namePattern(name), length: name.replace(/\s/gu, '').length })),
 ).sort((a, b) => b.length - a.length);
+
+/**
+ * 이 글을 경기로 읽을지 (경기·대회·vs·점수). 캘린더 일정에 기본 시간을 붙일 때 쓴다.
+ * 경기라는 말 없이 19:30처럼 적힌 건 시각으로 본다 (예: '블랙핑크 트리걸스 3:0'은 경기).
+ */
+export function looksLikeMatch(text: string): boolean {
+  if (find(text, MATCH_WORD) || find(text, TOURNAMENT) || find(text, VERSUS)) return true;
+  const score = find(text, SCORE);
+  return Boolean(score && (score.groups[1] ?? '').length !== 2);
+}
 
 function readMinutes(text: string): { minutes: number | null; rest: string; error?: string } {
   const hours = find(text, HOURS);
@@ -453,7 +463,7 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
 
     const key = `${input.date}|${input.teamId}|${input.kind}`;
     if (existingKeys.has(key)) {
-      rows.push({ status: 'skipped', line, text: raw, reason: '이미 달력에 있어요' });
+      rows.push({ status: 'skipped', line, text: raw, reason: '이미 달력에 있어요', input, team });
       continue;
     }
     if (pastedKeys.has(key)) {

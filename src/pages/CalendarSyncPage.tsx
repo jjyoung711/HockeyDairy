@@ -82,7 +82,7 @@ export function CalendarSyncPage() {
     setBusy('connect');
     try {
       const text = await fetchFeedText(checked.url);
-      const plan = planFeedSync(text, data, [], todayDateKey());
+      const plan = planFeedSync(text, data, { seen: [], events: {} }, todayDateKey());
       if (plan.freshLines.length === 0) {
         finish(checked.url, plan, false);
         return;
@@ -98,7 +98,7 @@ export function CalendarSyncPage() {
   /** 연결을 저장한다. 지금 본 지난 일정은 '본 것'으로 남겨, 앞으로는 새 일정만 저절로 들어온다. */
   const finish = (url: string, plan: FeedSyncPlan, reviewPast: boolean) => {
     const now = new Date().toISOString();
-    writeFeed({ url, seen: plan.seen, lastSync: now, lastAttempt: now, lastError: null });
+    writeFeed({ url, seen: [], events: plan.events, lastSync: now, lastAttempt: now, lastError: null });
     setFound(null);
     setAddress('');
     if (reviewPast) {
@@ -115,7 +115,7 @@ export function CalendarSyncPage() {
     const outcome = await syncNow(true);
     setBusy(null);
     if (!outcome.ok) toast.show(outcome.error, { tone: 'error' });
-    else if ('added' in outcome && outcome.added === 0) toast.show('새 하키 일정이 없어요.');
+    else if ('added' in outcome && outcome.added === 0 && outcome.fixed === 0) toast.show('새 하키 일정이 없어요.');
   };
 
   /** 연결된 캘린더의 지난 하키 일정을 모두 복원 칸으로 (이미 있는 기록은 미리보기에서 건너뛴다) */
@@ -243,6 +243,12 @@ export function CalendarSyncPage() {
             <ol>
               <li>캘린더 앱 → 아래쪽 캘린더 → 하키 캘린더 옆 ⓘ</li>
               <li>공개 캘린더 켜기 → 링크 공유 → 복사</li>
+            </ol>
+            <p className="import-guide-title">일정 제목 적는 법</p>
+            <ol>
+              <li>훈련: 블랙핑크 훈련 → 1시간 30분</li>
+              <li>경기: 블랙핑크 트리걸스 3:0 → 1시간, 상대·점수까지</li>
+              <li>점수는 경기 끝나고 제목에 붙여도 고쳐져요</li>
             </ol>
             <p className="import-guide-end">하키 일정만 모아 둔 캘린더를 쓰면 가장 깔끔해요. 다른 캘린더라도 팀 이름이나 '하키'·'경기'가 들어간 일정만 가져와요. 주소는 이 휴대폰에만 저장돼요.</p>
           </details>

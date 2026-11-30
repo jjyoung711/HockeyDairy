@@ -1,6 +1,7 @@
 import type { Team } from '../../../domain/types';
 import { daysInMonth, pad2, type LocalDateKey } from '../../../utils/localDate';
-import { HOCKEY_CORE, MATCH_HINT, namePattern } from './parseRecordText';
+import { MATCH_DEFAULT_MINUTES } from '../../../domain/recordKinds';
+import { HOCKEY_CORE, looksLikeMatch, MATCH_HINT, namePattern } from './parseRecordText';
 import { isZip, unzip } from './unzip';
 
 /**
@@ -44,8 +45,20 @@ interface ParsedCalendar {
   events: IcsEvent[];
 }
 
+/** 캘린더에서 가져온 훈련의 시간 (일정 길이와 상관없이) */
+export const CALENDAR_TRAINING_TIME = '1시간 30분';
+
+/** 캘린더 일정 하나(반복이면 그날 하나)를 한 줄로 */
+export interface CalendarRow {
+  date: LocalDateKey;
+  line: string;
+  /** 같은 일정을 알아보는 열쇠 (UID@날짜): 제목을 고치면 줄은 바뀌어도 열쇠는 같다 */
+  key: string;
+}
+
 export interface CalendarLinesResult {
   text: string;
+  rows: CalendarRow[];
   /** 하키 일정으로 골라낸 날짜 수 */
   picked: number;
   /** 하키와 상관없거나 취소된 일정 수 */
@@ -294,12 +307,6 @@ export function expandDates(event: IcsEvent, today: LocalDateKey): { dates: Loca
 
 // ---------- 하키 일정 → 붙여 넣기 줄 ----------
 
-function minutesOf(event: IcsEvent): number | null {
-  let minutes: number | null = null;
-  if (event.end && event.start.instant !== null && event.end.instant !== null) minutes = event.end.instant - event.start.instant;
-  else if (event.durationMinutes !== null && !event.start.allDay) minutes = event.durationMinutes;
-  return minutes !== null && minutes >= 1 && minutes < 24 * 60 ? Math.round(minutes) : null;
-}
 
 function slashDate(key: LocalDateKey): string {
   const [y, m, d] = partsOf(key);
@@ -309,7 +316,7 @@ function slashDate(key: LocalDateKey): string {
 export function calendarToLines(files: readonly CalendarFile[], options: { teams: readonly Team[]; today: LocalDateKey }): CalendarLinesResult {
   const teamPatterns = options.teams.map((team) => ({ team, pattern: namePattern(team.name, '(?:\\s*팀)?') }));
   const findTeam = (text: string) => teamPatterns.find(({ pattern }) => pattern.test(text))?.team ?? null;
-  const rows: { date: LocalDateKey; line: string }[] = [];
+  const rows: CalendarRow[] = [];
   let ignored = 0;
   let future = 0;
 
@@ -341,21 +348,22 @@ export function calendarToLines(files: readonly CalendarFile[], options: { teams
       }
       // 제목에 팀이 없으면 캘린더 이름의 팀
       const filler = ownTeam ? null : calendarTeam;
-      const minutes = minutesOf(event);
+      // 일정 길이와 상관없이 훈련은 1시간 30분, 경기는 1시간 (제목에 시간을 적었으면 그대로)
       const hasOwnTime = /\d\s*(?:시간|분)/u.test(summary);
+      const fixedTime = hasOwnTime ? undefined : looksLikeMatch(summary) ? `${MATCH_DEFAULT_MINUTES / 60}시간` : CALENDAR_TRAINING_TIME;
       const expanded = expandDates(event, options.today);
       future += expanded.future;
       const skip = event.rrule ? moved.get(event.uid) : undefined;
       for (const date of expanded.dates) {
         if (skip?.has(date)) continue;
-        const parts = [slashDate(date), filler?.name, summary || undefined, minutes !== null && !hasOwnTime ? `${minutes}분` : undefined];
-        rows.push({ date, line: parts.filter(Boolean).join(' ') });
+        const parts = [slashDate(date), filler?.name, summary || undefined, fixedTime];
+        rows.push({ date, line: parts.filter(Boolean).join(' '), key: `${event.uid || summary}@${date}` });
       }
     }
   }
 
   rows.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-  return { text: rows.map((row) => row.line).join('\n'), picked: rows.length, ignored, future, calendars: files.length };
+  return { text: rows.map((row) => row.line).join('\n'), rows, picked: rows.length, ignored, future, calendars: files.length };
 }
 
 /** 붙여 넣은 글 안의 캘린더(ICS) 내용을 하키 일정 줄로 바꾼다. 캘린더 내용이 없으면 null */

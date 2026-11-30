@@ -92,7 +92,7 @@ test('구글 캘린더 내보내기 ZIP을 고르면 하키 일정만 줄로 바
   // 치과·취소된 일정·미래 일정은 빼고, 등록된 팀과 '하키'·'경기' 일정만 (퀸즈 경기는 경기라서 들어온다)
   await expect(page.getByTestId('calendar-note')).toHaveText('하키 일정 10개를 가져왔어요 · 다른 일정 3개는 뺐어요');
   // 줄로 바뀌어 붙여 넣기 칸에 들어가므로 넣기 전에 고칠 수 있다
-  await expect(page.locator('#import-text')).toHaveValue(/^2025\/3\/2 블랙핑크 훈련 90분\n2025\/3\/9 블랙핑크 훈련 90분/);
+  await expect(page.locator('#import-text')).toHaveValue(/^2025\/3\/2 블랙핑크 훈련 1시간 30분\n2025\/3\/9 블랙핑크 훈련 1시간 30분/);
   // 팀을 추가하러 다녀와도 글은 그대로
   await page.getByRole('button', { name: '팀 추가' }).click();
   await expectPath(page, '/settings/teams');
@@ -115,7 +115,7 @@ test('구글 캘린더 내보내기 ZIP을 고르면 하키 일정만 줄로 바
   expect(data.records.filter((record) => record.teamId === 'team-b')).toHaveLength(6);
   const queens = data.teams.find((team) => team.name === '퀸즈');
   expect(data.records.find((record) => record.date === '2025-04-05')).toMatchObject({ kind: 'match', teamId: queens?.id, opponentName: '레드윙즈', myScore: 3, opponentScore: 2, totalMinutes: 60 });
-  expect(data.records.find((record) => record.date === '2025-04-10')).toMatchObject({ teamId: 'team-b', totalMinutes: 60, memo: '레슨' });
+  expect(data.records.find((record) => record.date === '2025-04-10')).toMatchObject({ teamId: 'team-b', totalMinutes: 90, memo: '레슨' });
   expect(data.records.find((record) => record.date === '2025-03-22')).toMatchObject({ teamId: 'team-a', totalMinutes: 90, memo: '토요일로' });
 });
 
@@ -141,7 +141,7 @@ test('캘린더 파일 내용을 칸에 그대로 붙여 넣어도 하키 일정
     'END:VCALENDAR',
   ].join('\n');
   await page.locator('#import-text').fill(ics);
-  await expect(page.locator('#import-text')).toHaveValue('2025/9/7 아이스하키 90분\n2025/9/8 블랙핑크 경기 vs 레드윙즈 2:1');
+  await expect(page.locator('#import-text')).toHaveValue('2025/9/7 아이스하키 1시간 30분\n2025/9/8 블랙핑크 경기 vs 레드윙즈 2:1 1시간');
   await expect(page.getByTestId('calendar-note')).toHaveText('하키 일정 2개를 가져왔어요 · 다른 일정 1개는 뺐어요');
   await expect(page.getByTestId('import-ready-count')).toHaveText('2');
   await page.getByRole('button', { name: '기록 2개 넣기' }).click();

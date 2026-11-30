@@ -49,7 +49,7 @@ test('캘린더 연결: 주소를 넣으면 지난 하키 일정을 찾아 주�
 
   // 지난 일정은 복원 화면에서 확인하고 넣는다
   await expectPath(page, '/settings/import');
-  await expect(page.locator('#import-text')).toHaveValue('2025/9/1 블랙핑크 훈련 90분\n2025/9/3 아이스하키 90분');
+  await expect(page.locator('#import-text')).toHaveValue('2025/9/1 블랙핑크 훈련 1시간 30분\n2025/9/3 아이스하키 1시간 30분');
   await page.getByRole('button', { name: '기록 1개 넣기' }).click();
   await expect(page.getByText('기록 1개를 넣었어요 · 새 팀 1개')).toBeVisible();
 
@@ -92,4 +92,25 @@ test('캘린더가 연결돼 있으면 달력을 열 때 새 하키 일정을 �
   await page.goto('/calendar?month=2025-11');
   await expect(page.getByText('캘린더에서 기록 1개를 가져왔어요')).toBeVisible();
   await expect(page.locator('[data-date="2025-11-08"] .cal-chip')).toHaveCount(1);
+});
+
+test('캘린더 제목에 "블랙핑크 트리걸스 3:0"처럼 점수를 나중에 적으면, 넣어 둔 기록이 경기·점수로 바뀐다', async ({ page }) => {
+  await seed(page, appData([]));
+  await page.evaluate(() =>
+    localStorage.setItem('hockey-journal:calendar-feed', JSON.stringify({ url: 'https://calendar.google.com/calendar/ical/a/private-b/basic.ics', seen: [], events: {}, lastSync: null, lastAttempt: null, lastError: null })),
+  );
+  let title = '블랙핑크 트리걸스';
+  await serveCalendar(page, () => ics([['20251108', title]]));
+  await page.goto('/settings/calendar');
+  await page.getByRole('button', { name: '지금 확인' }).click();
+  await expect(page.getByText('캘린더에서 기록 1개를 가져왔어요')).toBeVisible();
+  let data = await readData(page);
+  expect(data.records[0]).toMatchObject({ kind: 'training', totalMinutes: 90 });
+
+  title = '블랙핑크 트리걸스 3:0';
+  await page.getByRole('button', { name: '지금 확인' }).click();
+  await expect(page.getByText('캘린더에서 1개를 고쳤어요')).toBeVisible();
+  data = await readData(page);
+  expect(data.records).toHaveLength(1);
+  expect(data.records[0]).toMatchObject({ kind: 'match', totalMinutes: 60, opponentName: '트리걸스', myScore: 3, opponentScore: 0 });
 });
