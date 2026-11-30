@@ -1,3 +1,4 @@
+import { UNKNOWN_OPPONENT } from '../domain/recordKinds';
 import type { AppData, HockeyRecord, RecordId, Team, TeamId } from '../domain/types';
 import { isMatchRecord } from '../domain/types';
 import { monthKeyOfDate, yearOfDateKey, type LocalDateKey, type YearMonthKey } from '../utils/localDate';
@@ -72,7 +73,7 @@ function recentUniqueNames(records: readonly HockeyRecord[], pick: (record: Hock
 
 /** 이전에 입력한 상대 팀 (최근 순, 같은 이름은 하나만) */
 export function selectOpponentNames(data: AppData): string[] {
-  return recentUniqueNames(data.records, (record) => (isMatchRecord(record) ? record.opponentName : null));
+  return recentUniqueNames(data.records, (record) => (isMatchRecord(record) && record.opponentName !== UNKNOWN_OPPONENT ? record.opponentName : null));
 }
 
 export function countRecordsByTeam(data: AppData): ReadonlyMap<TeamId, number> {

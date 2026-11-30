@@ -18,7 +18,7 @@ export function OpponentPicker({ inputId, value, onChange, suggestions, invalid,
       value={value}
       onChange={onChange}
       suggestions={suggestions}
-      placeholder="상대 팀 이름"
+      placeholder="상대 팀 (몰라도 돼요)"
       maxLength={DATA_LIMITS.opponentName}
       suggestionLabel="이전에 입력한 상대 팀"
       newHint="새 상대 팀"

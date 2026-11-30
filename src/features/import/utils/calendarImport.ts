@@ -1,6 +1,6 @@
 import type { Team } from '../../../domain/types';
 import { daysInMonth, pad2, type LocalDateKey } from '../../../utils/localDate';
-import { HOCKEY_CORE, namePattern } from './parseRecordText';
+import { HOCKEY_CORE, MATCH_HINT, namePattern } from './parseRecordText';
 import { isZip, unzip } from './unzip';
 
 /**
@@ -56,6 +56,8 @@ export interface CalendarLinesResult {
 }
 
 const MAX_OCCURRENCES = 4000;
+/** 다른 운동의 경기·대회는 하키로 보지 않는다 */
+const OTHER_SPORT = /축구|풋살|야구|농구|배구|테니스|골프|배드민턴|볼링|수영|탁구|마라톤|러닝|요가|필라테스|스키|보드|e스포츠|롤|lol/iu;
 
 // ---------- 파일 ----------
 
@@ -331,7 +333,8 @@ export function calendarToLines(files: readonly CalendarFile[], options: { teams
       }
       const summary = event.summary;
       const ownTeam = findTeam(summary);
-      const hockey = ownTeam !== null || calendarTeam !== null || HOCKEY_CORE.test(summary);
+      // 팀 이름이 없어도 하키·경기·대회(○○배·리그·컵) 일정은 하키로 본다
+      const hockey = ownTeam !== null || calendarTeam !== null || HOCKEY_CORE.test(summary) || (MATCH_HINT.test(summary) && !OTHER_SPORT.test(summary));
       if (!hockey) {
         ignored += 1;
         continue;

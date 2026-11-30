@@ -108,6 +108,10 @@ describe('이전 기록 붙여 넣기', () => {
   it('경기라는 말 없는 19:30은 시각으로 보고 메모에 남긴다', () => {
     expect(parse('2026/11/11 블랙핑크 19:30').inputs[0]).toMatchObject({ kind: 'training', memo: '19:30' });
     expect(parse('2026/11/12 블랙핑크 3:2 아이스킹즈 첫 승').inputs[0]).toMatchObject({ kind: 'match', opponentName: '아이스킹즈', memo: '첫 승' });
+    // 대회 이름(○○배)은 경기로, 이름과 단계는 메모로
+    expect(parse('2026/11/15 블랙핑크 한돈배 예선 3:2 레드윙즈').inputs[0]).toMatchObject({ kind: 'match', opponentName: '레드윙즈', memo: '한돈배 예선', myScore: 3 });
+    expect(parse('2026/11/16 블랙핑크 회장배 결승').inputs[0]).toMatchObject({ kind: 'match', opponentName: '상대 미정', memo: '회장배 결승', totalMinutes: 60 });
+    expect(parse('2026/11/17 블랙핑크 대회').inputs[0]).toMatchObject({ kind: 'match', opponentName: '상대 미정' });
     // 점수도 상대 팀도 없는 경기: 1시간, 상대 미정
     expect(parse('2026/11/13 블랙핑크 경기').inputs[0]).toMatchObject({ kind: 'match', totalMinutes: 60, opponentName: '상대 미정', myScore: null, opponentScore: null });
     expect(parse('2026/11/14 블랙핑크 경기 레드윙즈 1시간 30분').inputs[0]).toMatchObject({ totalMinutes: 90 });

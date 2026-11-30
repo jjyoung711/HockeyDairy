@@ -151,13 +151,19 @@ function findTeam(text: string, teams: readonly { team: Team; pattern: RegExp }[
 const HOURS = new RegExp(`(^|[${SEP}])(\\d{1,2}(?:\\.\\d+)?)\\s*시간(?:\\s*(\\d{1,2})\\s*분)?(?=$|[${SEP}])`, 'u');
 const MINUTES = new RegExp(`(^|[${SEP}])(\\d{1,4})\\s*분(?=$|[${SEP}])`, 'u');
 const SCORE = /(^|[^\d])(\d{1,3})\s*(?::|：|대)\s*(\d{1,3})(?!\d)/u;
-const MATCH_WORD = new RegExp(`(^|[${SEP}])(경기|시합|대회|친선전|연습경기)(?=$|[${SEP}])`, 'u');
+const MATCH_WORD = new RegExp(`(^|[${SEP}])(경기|시합|대회|친선전|친선\\s*경기|연습\\s*경기|게임|매치|match|game)(?=$|[${SEP}])`, 'iu');
+/** 경기 단계·결과 말 (상대 팀이 아니라 메모) */
+const STAGE_WORD = new RegExp(`(^|[${SEP}])(예선|본선|결승|준결승|준준결승|\\d{1,2}강|첫\\s*승|승리|패배|무승부|연습|친선|원정|홈|리그전|조별|라운드\\s*\\d*|\\d+\\s*차전)(?=$|[${SEP}])`, 'u');
+/** 대회 이름 (한돈배·회장배·○○리그·○○컵·○○토너먼트·○○대회): 경기로 보고 이름은 메모로 남긴다 */
+const TOURNAMENT = new RegExp(`(^|[${SEP}])([가-힣A-Za-z0-9]{1,20}(?:배|리그|컵|토너먼트|대회|챔피언십|선수권|cup|league))(?=$|[${SEP}])`, 'iu');
 const VERSUS = new RegExp(`(^|[${SEP}])(vs\\.?)`, 'iu');
 
 /** 하키와 관련된 낱말 (팀 이름이 빠진 줄을 알아보는 데 쓴다) */
 export const HOCKEY_WORD = /하키|훈련|경기|시합|대회|연습|레슨|스케이팅|링크|hockey/iu;
 /** 팀 이름 없이도 하키 일정으로 보고 자동으로 넣는 낱말 */
 export const HOCKEY_CORE = /하키|hockey/iu;
+/** 캘린더 일정 중 팀 이름이 없어도 하키 경기로 보고 넣는 말 */
+export const MATCH_HINT = /경기|시합|대회|친선전|[가-힣A-Za-z0-9]배(?=$|[\s,·()[\]/-])|리그|토너먼트|컵|챔피언십|선수권|\bvs\.?\b|\bmatch\b|\bgame\b/iu;
 
 const FILLER_WORDS = new RegExp(`(^|[${SEP}])((?:아이스\\s*)?하키|(?:ice\\s*)?hockey|훈련|운동|연습|정기)(?=$|[${SEP}])`, 'giu');
 
@@ -248,8 +254,8 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
     let rest = cut(body, date.start, date.end);
 
     const found = findTeam(rest, teamPatterns);
-    // 팀 이름 없이 '하키'·'아이스하키'만 있으면 고른 팀으로
-    const fallback = !found && options.fallbackTeam && HOCKEY_CORE.test(rest) ? options.fallbackTeam : null;
+    // 팀 이름 없이 '하키'·'경기'·'○○배' 같은 말만 있으면 고른 팀으로
+    const fallback = !found && options.fallbackTeam && (HOCKEY_CORE.test(rest) || MATCH_HINT.test(rest)) ? options.fallbackTeam : null;
     if (!found && !fallback) {
       const word = firstWord(rest);
       error(word && !HOCKEY_WORD.test(word) ? `등록된 팀이 아니에요 · ${word}` : '팀 이름이 없어요');
@@ -271,7 +277,8 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
     // 위 줄 연도를 따른 건 그대로 두고, 연도를 짐작했을 때만 알린다
     if (!date.explicitYear && carryYear === null) notes.push(`${date.year}년으로 읽었어요`);
 
-    const matchWord = find(rest, MATCH_WORD);
+    const tournament = find(rest, TOURNAMENT);
+    const matchWord = find(rest, MATCH_WORD) ?? tournament;
     const versus = find(rest, VERSUS);
     let score = find(rest, SCORE);
     // 경기라는 말 없이 19:30처럼 적힌 건 시각으로 보고 메모에 남긴다
@@ -287,36 +294,70 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
         error(`점수는 ${DATA_LIMITS.maxScore}점까지 적을 수 있어요`);
         continue;
       }
-      // 점수 앞(경기/vs 뒤)이 상대 팀, 비어 있으면 점수 바로 뒤 첫 낱말
-      let before = score ? rest.slice(0, score.start) : '';
-      let after = score ? rest.slice(score.end) : rest;
-      for (const pattern of [MATCH_WORD, VERSUS]) {
-        let hit = find(before, pattern);
-        while (hit) {
-          before = cut(before, hit.start, hit.end);
-          hit = find(before, pattern);
-        }
-        hit = find(after, pattern);
-        while (hit) {
-          after = cut(after, hit.start, hit.end);
-          hit = find(after, pattern);
-        }
+      // 대회 이름은 따로 떼어 메모 맨 앞에
+      let body = rest;
+      const tournaments: string[] = [];
+      for (let hit = find(body, TOURNAMENT); hit; hit = find(body, TOURNAMENT)) {
+        tournaments.push(clean(body.slice(hit.start, hit.end)));
+        body = cut(body, hit.start, hit.end);
       }
-      let opponent = clean(before);
-      let memo = clean(after);
-      if (!opponent && memo) {
-        // 점수 뒤에 적었거나 점수가 없으면: 예전에 만난 상대 이름(띄어쓰기 무시)이 앞에 있으면 그 이름, 아니면 첫 낱말
-        const known = knownOpponents.map((name) => ({ name, hit: find(memo, namePattern(name)) })).find((item) => item.hit && item.hit.start === 0);
+      for (let hit = find(body, STAGE_WORD); hit; hit = find(body, STAGE_WORD)) {
+        tournaments.push(clean(body.slice(hit.start, hit.end)));
+        body = cut(body, hit.start, hit.end);
+      }
+      const scoreHit = score ? find(body, SCORE) : null;
+      const versusHit = find(body, VERSUS);
+      const strip = (text: string) => {
+        let out = text;
+        for (const pattern of [MATCH_WORD, VERSUS]) {
+          for (let hit = find(out, pattern); hit; hit = find(out, pattern)) out = cut(out, hit.start, hit.end);
+        }
+        return out;
+      };
+      let opponent = '';
+      let memo = '';
+      if (scoreHit) {
+        // 점수 앞(경기/vs 뒤)이 상대 팀, 비어 있으면 점수 바로 뒤 첫 낱말
+        // 'A vs B 3:2'면 vs와 점수 사이가 상대 팀, vs 앞은 메모
+        const head = body.slice(0, scoreHit.start);
+        const vs = find(head, VERSUS);
+        opponent = clean(strip(vs ? head.slice(vs.end) : head));
+        memo = clean([vs ? clean(strip(head.slice(0, vs.start))) : '', clean(strip(body.slice(scoreHit.end)))].join(' '));
+        if (!opponent && memo) {
+          const known = knownOpponents.map((name) => ({ name, hit: find(memo, namePattern(name)) })).find((item) => item.hit && item.hit.start === 0);
+          if (known?.hit) {
+            opponent = known.name;
+            memo = clean(memo.slice(known.hit.end));
+          } else {
+            const [head = '', ...tail] = memo.split(/\s+/u);
+            opponent = clean(head);
+            memo = clean(tail.join(' '));
+          }
+        }
+      } else if (versusHit) {
+        // vs 바로 뒤 낱말이 상대 팀
+        const after = clean(strip(body.slice(versusHit.end)));
+        const [head = '', ...tail] = after.split(/\s+/u);
+        opponent = clean(head);
+        memo = clean([clean(strip(body.slice(0, versusHit.start))), ...tail].join(' '));
+      } else {
+        // 점수도 vs도 없으면: 예전에 만난 상대 이름이 있을 때만 상대 팀, '경기 ○○'처럼 바로 뒤에 적었을 때도 상대 팀
+        const plain = strip(body);
+        const known = knownOpponents.filter((name) => name !== UNKNOWN_OPPONENT).map((name) => ({ name, hit: find(plain, namePattern(name)) })).find((item) => item.hit);
         if (known?.hit) {
           opponent = known.name;
-          memo = clean(memo.slice(known.hit.end));
+          memo = clean(cut(plain, known.hit.start, known.hit.end));
         } else {
-          const [head = '', ...tail] = memo.split(/\s+/u);
-          opponent = clean(head);
-          memo = clean(tail.join(' '));
+          const word = find(body, MATCH_WORD);
+          const next = word && word.groups[0] !== undefined && !TOURNAMENT.test(word.groups[0] ?? '') ? clean(body.slice(word.end)).split(/\s+/u)[0] ?? '' : '';
+          if (next && tournaments.length === 0) {
+            opponent = clean(next);
+            memo = clean(strip(cut(body, word!.end, word!.end + body.slice(word!.end).indexOf(next) + next.length)));
+          } else memo = clean(plain);
         }
       }
-      // 상대 팀도 모르면 '상대 미정'으로 넣는다 (나중에 달력에서 고칠 수 있다)
+      memo = [...tournaments, memo].filter(Boolean).join(' ');
+      // 상대 팀을 모르면 '상대 미정' (나중에 달력에서 고칠 수 있다)
       if (!opponent) {
         opponent = UNKNOWN_OPPONENT;
         notes.push('상대 팀 없음');

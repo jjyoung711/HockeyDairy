@@ -76,8 +76,8 @@ test('구글 캘린더 내보내기 ZIP을 고르면 하키 일정만 줄로 바
   await seed(page, appData([]));
   await page.goto('/settings/import');
   await page.getByTestId('calendar-file').setInputFiles('tests/fixtures/google-calendar.zip');
-  // 등록 안 된 팀(퀸즈)·치과·취소된 일정은 빼고, 등록된 팀과 '하키' 일정만
-  await expect(page.getByTestId('calendar-note')).toHaveText('하키 일정 9개를 가져왔어요 · 다른 일정 4개는 뺐어요');
+  // 치과·취소된 일정·미래 일정은 빼고, 등록된 팀과 '하키'·'경기' 일정만 (퀸즈 경기는 경기라서 들어온다)
+  await expect(page.getByTestId('calendar-note')).toHaveText('하키 일정 10개를 가져왔어요 · 다른 일정 3개는 뺐어요');
   // 줄로 바뀌어 붙여 넣기 칸에 들어가므로 넣기 전에 고칠 수 있다
   await expect(page.locator('#import-text')).toHaveValue(/^2025\/3\/2 블랙핑크 훈련 90분\n2025\/3\/9 블랙핑크 훈련 90분/);
   // 팀을 추가하러 다녀와도 글은 그대로
@@ -85,21 +85,21 @@ test('구글 캘린더 내보내기 ZIP을 고르면 하키 일정만 줄로 바
   await expectPath(page, '/settings/teams');
   await page.goBack();
   await expect(page.locator('#import-text')).toHaveValue(/^2025\/3\/2 블랙핑크/);
-  // 팀 이름 없이 '하키'만 있는 일정(하키 레슨)은 고른 팀으로 자동 등록: 기본은 첫 팀, 바꿀 수 있다
+  // 팀 이름 없는 하키·경기 일정(하키 레슨, 퀸즈 경기)은 고른 팀으로 자동 등록: 기본은 첫 팀, 바꿀 수 있다
   const fallback = page.getByTestId('import-fallback');
-  await expect(fallback).toContainText('팀 이름 없는 하키 일정 1개');
+  await expect(fallback).toContainText('팀 이름 없는 하키 일정 2개');
   await expect(fallback.getByRole('radio', { name: '블랙핑크' })).toHaveAttribute('aria-checked', 'true');
   await fallback.getByRole('radio', { name: '화이트베어스' }).click();
-  await expect(page.getByTestId('import-ready-count')).toHaveText('9');
+  await expect(page.getByTestId('import-ready-count')).toHaveText('10');
   const preview = page.getByTestId('import-preview');
-  await expect(preview).not.toContainText('퀸즈');
   await expect(preview.locator('[data-status="error"]')).toHaveCount(0);
-  await expect(preview.locator('[data-status="ready"]').filter({ hasText: '팀 이름 없는 하키 일정' })).toHaveCount(1);
-  await page.getByRole('button', { name: '기록 9개 넣기' }).click();
+  await expect(preview.locator('[data-status="ready"]').filter({ hasText: '팀 이름 없는 하키 일정' })).toHaveCount(2);
+  await page.getByRole('button', { name: '기록 10개 넣기' }).click();
   await expectPath(page, '/calendar?month=2025-08');
   const data = await readData(page);
-  expect(data.records).toHaveLength(9);
-  expect(data.records.filter((record) => record.teamId === 'team-b')).toHaveLength(6);
+  expect(data.records).toHaveLength(10);
+  expect(data.records.filter((record) => record.teamId === 'team-b')).toHaveLength(7);
+  expect(data.records.find((record) => record.date === '2025-04-05')).toMatchObject({ kind: 'match', teamId: 'team-b', opponentName: '레드윙즈', myScore: 3, opponentScore: 2, totalMinutes: 60 });
   expect(data.records.find((record) => record.date === '2025-04-10')).toMatchObject({ teamId: 'team-b', totalMinutes: 60, memo: '레슨' });
   expect(data.records.find((record) => record.date === '2025-03-22')).toMatchObject({ teamId: 'team-a', totalMinutes: 90, memo: '토요일로' });
 });
@@ -140,13 +140,14 @@ test('캘린더 파일 내용을 칸에 그대로 붙여 넣어도 하키 일정
 test('점수·상대 팀을 몰라도 경기를 복원한다 (시간 없으면 1시간, 상대 미정)', async ({ page }) => {
   await seed(page, appData([]));
   await page.goto('/settings/import');
-  await page.locator('#import-text').fill('2025/4/5 블랙핑크 경기\n2025/4/12 블랙핑크 경기 레드윙즈');
-  await expect(page.getByTestId('import-ready-count')).toHaveText('2');
+  await page.locator('#import-text').fill('2025/4/5 블랙핑크 경기\n2025/4/12 블랙핑크 경기 레드윙즈\n2025/4/19 한돈배');
+  await expect(page.getByTestId('import-ready-count')).toHaveText('3');
   await expect(page.getByTestId('import-preview').locator('[data-status="error"]')).toHaveCount(0);
-  await page.getByRole('button', { name: '기록 2개 넣기' }).click();
+  await page.getByRole('button', { name: '기록 3개 넣기' }).click();
   const data = await readData(page);
-  expect(data.records.map((record) => [record.kind, record.totalMinutes, record.opponentName, record.myScore])).toEqual([
-    ['match', 60, '상대 미정', null],
-    ['match', 60, '레드윙즈', null],
+  expect(data.records.map((record) => [record.kind, record.totalMinutes, record.opponentName, record.myScore, record.memo])).toEqual([
+    ['match', 60, '상대 미정', null, ''],
+    ['match', 60, '레드윙즈', null, ''],
+    ['match', 60, '상대 미정', null, '한돈배'],
   ]);
 });

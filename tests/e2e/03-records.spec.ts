@@ -209,7 +209,7 @@ test('기록 종류를 바꿔도 공통 입력은 유지, 수정·삭제 후 달
   await expect(page.getByTestId('overview-stats')).toContainText('2026년 기록이 아직 없어요');
 });
 
-test('경기 점수는 몰라도 저장된다: 달력은 빨간 박스에 시간, 통계는 점수 없음으로 따로 센다', async ({ page }) => {
+test('경기 점수·상대 팀은 몰라도 저장된다: 달력은 빨간 박스에 시간, 통계는 점수 없음으로 따로 센다', async ({ page }) => {
   await seed(page, appData());
   await page.goto('/calendar?month=2026-11&panel=record&date=2026-11-12&recordId=new');
   await page.getByRole('radio', { name: '경기' }).click();
@@ -217,14 +217,14 @@ test('경기 점수는 몰라도 저장된다: 달력은 빨간 박스에 시간
   // 경기는 팀 기본 시간(1시간 30분)이 아니라 1시간으로 시작
   await expect(page.locator('#record-total-time')).toContainText('1시간');
   await expect(page.locator('#record-total-time')).not.toContainText('30분');
-  await page.locator('#record-opponent').fill('레드윙즈');
   await expect(editor(page)).toContainText('몰라도 돼요');
   await editor(page).getByRole('button', { name: '저장' }).click();
   await expectPath(page, '/calendar?month=2026-11&panel=day&date=2026-11-12');
-  await expect(daySheet(page)).toContainText('레드윙즈');
+  // 상대 팀·점수 모두 비워도 저장
+  await expect(daySheet(page)).toContainText('상대 미정');
   await expect(daySheet(page).locator('.kind-badge--match')).toHaveText('경기');
   const data = await readData(page);
-  expect(data.records.at(-1)).toMatchObject({ kind: 'match', opponentName: '레드윙즈', myScore: null, opponentScore: null });
+  expect(data.records.at(-1)).toMatchObject({ kind: 'match', opponentName: '상대 미정', myScore: null, opponentScore: null, totalMinutes: 60 });
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-date="2026-11-12"] .cal-chip--match')).toContainText('60');
   await expect(page.getByTestId('noscore-count')).toHaveText('점수 없음 1');

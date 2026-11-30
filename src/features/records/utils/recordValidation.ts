@@ -1,3 +1,4 @@
+import { UNKNOWN_OPPONENT } from '../../../domain/recordKinds';
 import type { RecordInput } from '../../../domain/types';
 import { DATA_LIMITS } from '../../../domain/appDataSchema';
 import { canonicalSkillMinutes } from '../../../domain/recordFactory';
@@ -42,8 +43,8 @@ export function validateRecordDraft(draft: RecordDraft, context: RecordValidatio
     }
   } else {
     const opponent = normalizeName(draft.opponentName);
-    if (!opponent) errors.opponent = '상대 팀 이름을 입력해주세요.';
-    else if (opponent.length > DATA_LIMITS.opponentName) errors.opponent = `상대 팀 이름은 ${DATA_LIMITS.opponentName}자 이내로 입력해주세요.`;
+    // 상대 팀은 선택: 비우면 '상대 미정'으로 저장
+    if (opponent.length > DATA_LIMITS.opponentName) errors.opponent = `상대 팀 이름은 ${DATA_LIMITS.opponentName}자 이내로 입력해주세요.`;
 
     // 점수는 선택: 둘 다 비우거나 둘 다 넣는다
     if (draft.myScore === null && draft.opponentScore === null) {
@@ -63,7 +64,7 @@ export function validateRecordDraft(draft: RecordDraft, context: RecordValidatio
   if (draft.kind === 'training') {
     return { ok: true, errors, input: { ...base, kind: 'training', skillMinutes: canonicalSkillMinutes(effectiveSkillMinutes(draft)) } };
   }
-  const opponentName = findSameName(context.knownOpponents, draft.opponentName) ?? normalizeName(draft.opponentName);
+  const opponentName = normalizeName(draft.opponentName) ? (findSameName(context.knownOpponents, draft.opponentName) ?? normalizeName(draft.opponentName)) : UNKNOWN_OPPONENT;
   const myScore = draft.myScore;
   const opponentScore = draft.opponentScore;
   return { ok: true, errors, input: { ...base, kind: 'match', opponentName, myScore, opponentScore } };

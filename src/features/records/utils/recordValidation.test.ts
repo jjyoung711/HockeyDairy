@@ -79,6 +79,10 @@ describe('validateRecordDraft', () => {
     const none = validateRecordDraft(draft({ kind: 'match', opponentName: '레드윙즈', myScore: null, opponentScore: null }), context);
     expect(none.ok).toBe(true);
     if (none.ok && none.input.kind === 'match') expect([none.input.myScore, none.input.opponentScore]).toEqual([null, null]);
+    // 상대 팀도 선택: 비우면 '상대 미정'
+    const noOpponent = validateRecordDraft(draft({ kind: 'match', opponentName: '  ', myScore: null, opponentScore: null }), context);
+    expect(noOpponent.ok).toBe(true);
+    if (noOpponent.ok && noOpponent.input.kind === 'match') expect(noOpponent.input.opponentName).toBe('상대 미정');
     const zero = validateRecordDraft(draft({ kind: 'match', opponentName: '레드윙즈', myScore: 0, opponentScore: 0 }), context);
     expect(zero.ok).toBe(true);
   });

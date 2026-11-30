@@ -1,3 +1,4 @@
+import { UNKNOWN_OPPONENT } from '../../../domain/recordKinds';
 import { isMatchRecord, type HockeyRecord, type MatchRecord, type SkillId, type Team, type TeamId } from '../../../domain/types';
 import { getMatchResultOrNull, type MatchResult } from '../../../domain/matchResult';
 import type { TeamIconId } from '../../../domain/teamIcons';
@@ -233,7 +234,9 @@ function byNewest(a: { date: string; createdAt: string }, b: { date: string; cre
 /** 상대 팀별 성적 (이름은 공백·대소문자 차이를 같은 팀으로 본다) */
 export function computeOpponentStats(games: readonly MatchRecord[]): OpponentRow[] {
   const groups = new Map<string, { name: string; games: MatchRecord[] }>();
+  // 상대를 모르는 경기는 상대 팀별 성적에서 뺀다
   for (const game of [...games].sort(byNewest)) {
+    if (game.opponentName === UNKNOWN_OPPONENT) continue;
     const key = nameKey(game.opponentName);
     const group = groups.get(key);
     if (group) group.games.push(game);

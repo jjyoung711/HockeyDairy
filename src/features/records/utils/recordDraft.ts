@@ -1,3 +1,4 @@
+import { UNKNOWN_OPPONENT } from '../../../domain/recordKinds';
 import type { HockeyRecord, RecordKind, SkillMinutes, Team } from '../../../domain/types';
 import { canonicalSkillMinutes } from '../../../domain/recordFactory';
 import type { LocalDateKey } from '../../../utils/localDate';
@@ -60,7 +61,7 @@ export function draftFromRecord(record: HockeyRecord, skillTimesPreferred = fals
     ...common,
     skillMinutes: {},
     skillTimes: skillTimesPreferred,
-    opponentName: record.opponentName,
+    opponentName: record.opponentName === UNKNOWN_OPPONENT ? '' : record.opponentName,
     myScore: record.myScore,
     opponentScore: record.opponentScore,
   };
