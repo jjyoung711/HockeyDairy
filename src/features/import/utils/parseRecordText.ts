@@ -1,3 +1,4 @@
+import { MATCH_DEFAULT_MINUTES, UNKNOWN_OPPONENT } from '../../../domain/recordKinds';
 import type { HockeyRecord, RecordInput, SkillId, SkillMinutes, Team } from '../../../domain/types';
 import { DATA_LIMITS } from '../../../domain/appDataSchema';
 import { TRAINING_SKILLS } from '../../../domain/trainingSkills';
@@ -263,7 +264,8 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
       continue;
     }
     rest = time.rest;
-    const totalMinutes = time.minutes ?? team.defaultMinutes;
+    // 시간을 안 적었으면 팀 기본 시간 (경기는 아래에서 1시간으로)
+    let totalMinutes = time.minutes ?? team.defaultMinutes;
     const notes: string[] = [];
     if (fallback) notes.push('팀 이름 없는 하키 일정');
     // 위 줄 연도를 따른 건 그대로 두고, 연도를 짐작했을 때만 알린다
@@ -277,6 +279,7 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
     let input: RecordInput;
 
     if (score || matchWord || versus) {
+      if (time.minutes === null) totalMinutes = MATCH_DEFAULT_MINUTES;
       // 점수는 선택: 없으면 상대 팀만 읽는다 (예: 경기 레드윙즈)
       const myScore = score ? Number(score.groups[0]) : null;
       const opponentScore = score ? Number(score.groups[1]) : null;
@@ -313,9 +316,10 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
           memo = clean(tail.join(' '));
         }
       }
+      // 상대 팀도 모르면 '상대 미정'으로 넣는다 (나중에 달력에서 고칠 수 있다)
       if (!opponent) {
-        error('상대 팀 이름이 없어요 (예: 경기 레드윙즈)');
-        continue;
+        opponent = UNKNOWN_OPPONENT;
+        notes.push('상대 팀 없음');
       }
       if (opponent.length > DATA_LIMITS.opponentName) {
         error(`상대 팀 이름은 ${DATA_LIMITS.opponentName}자까지예요`);

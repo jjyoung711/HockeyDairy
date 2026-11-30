@@ -136,3 +136,17 @@ test('캘린더 파일 내용을 칸에 그대로 붙여 넣어도 하키 일정
     ['2025-09-08', 'team-a', 'match'],
   ]);
 });
+
+test('점수·상대 팀을 몰라도 경기를 복원한다 (시간 없으면 1시간, 상대 미정)', async ({ page }) => {
+  await seed(page, appData([]));
+  await page.goto('/settings/import');
+  await page.locator('#import-text').fill('2025/4/5 블랙핑크 경기\n2025/4/12 블랙핑크 경기 레드윙즈');
+  await expect(page.getByTestId('import-ready-count')).toHaveText('2');
+  await expect(page.getByTestId('import-preview').locator('[data-status="error"]')).toHaveCount(0);
+  await page.getByRole('button', { name: '기록 2개 넣기' }).click();
+  const data = await readData(page);
+  expect(data.records.map((record) => [record.kind, record.totalMinutes, record.opponentName, record.myScore])).toEqual([
+    ['match', 60, '상대 미정', null],
+    ['match', 60, '레드윙즈', null],
+  ]);
+});

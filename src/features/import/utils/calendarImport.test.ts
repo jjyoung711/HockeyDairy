@@ -35,7 +35,7 @@ describe('구글 캘린더 내보내기 파일', () => {
     expect(parsed.readyCount).toBe(10);
     expect(parsed.inputs[0]).toEqual({ kind: 'training', date: '2025-03-02', teamId: 'bp', totalMinutes: 90, memo: '', skillMinutes: {} });
     expect(parsed.inputs[2]).toMatchObject({ memo: '토요일로' });
-    expect(parsed.inputs[3]).toMatchObject({ kind: 'match', teamId: 'qu', opponentName: '레드윙즈', myScore: 3, opponentScore: 2, totalMinutes: 90 });
+    expect(parsed.inputs[3]).toMatchObject({ kind: 'match', teamId: 'qu', opponentName: '레드윙즈', myScore: 3, opponentScore: 2, totalMinutes: 60 });
     expect(parsed.inputs.find((input) => input.date === '2025-06-01')).toMatchObject({ teamId: 'qu', totalMinutes: 90, skillMinutes: { skating: 0, puckHandling: 0 }, memo: '' });
     expect(parsed.inputs.find((input) => input.date === '2025-05-01')).toMatchObject({ teamId: 'wb', totalMinutes: 120, memo: '' });
     const lesson = parsed.rows.find((row) => row.text.startsWith('2025/4/10'));

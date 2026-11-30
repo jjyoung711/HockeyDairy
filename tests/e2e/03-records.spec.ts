@@ -214,6 +214,9 @@ test('경기 점수는 몰라도 저장된다: 달력은 빨간 박스에 시간
   await page.goto('/calendar?month=2026-11&panel=record&date=2026-11-12&recordId=new');
   await page.getByRole('radio', { name: '경기' }).click();
   await page.getByRole('radio', { name: '블랙핑크' }).click();
+  // 경기는 팀 기본 시간(1시간 30분)이 아니라 1시간으로 시작
+  await expect(page.locator('#record-total-time')).toContainText('1시간');
+  await expect(page.locator('#record-total-time')).not.toContainText('30분');
   await page.locator('#record-opponent').fill('레드윙즈');
   await expect(editor(page)).toContainText('몰라도 돼요');
   await editor(page).getByRole('button', { name: '저장' }).click();
@@ -223,6 +226,6 @@ test('경기 점수는 몰라도 저장된다: 달력은 빨간 박스에 시간
   const data = await readData(page);
   expect(data.records.at(-1)).toMatchObject({ kind: 'match', opponentName: '레드윙즈', myScore: null, opponentScore: null });
   await page.keyboard.press('Escape');
-  await expect(page.locator('[data-date="2026-11-12"] .cal-chip--match')).toContainText('90');
+  await expect(page.locator('[data-date="2026-11-12"] .cal-chip--match')).toContainText('60');
   await expect(page.getByTestId('noscore-count')).toHaveText('점수 없음 1');
 });

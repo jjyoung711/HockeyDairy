@@ -1,3 +1,4 @@
+import { MATCH_DEFAULT_MINUTES } from '../../../domain/recordKinds';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { HockeyRecord, RecordKind, SkillId, Team } from '../../../domain/types';
 import { getTrainingAllocation } from '../../../domain/trainingTime';
@@ -61,7 +62,7 @@ export function useRecordForm({ mode, teams, opponentSuggestions }: UseRecordFor
       if (!team) return;
       setDraft((current) => {
         const next = { ...current, teamId };
-        if (mode.kind === 'new' && !timeTouchedRef.current) next.totalMinutes = team.defaultMinutes;
+        if (mode.kind === 'new' && !timeTouchedRef.current) next.totalMinutes = current.kind === 'match' ? MATCH_DEFAULT_MINUTES : team.defaultMinutes;
         return next;
       });
     },
@@ -76,7 +77,20 @@ export function useRecordForm({ mode, teams, opponentSuggestions }: UseRecordFor
     [patch],
   );
 
-  const setKind = useCallback((kind: RecordKind) => patch({ kind }), [patch]);
+  // 새 기록에서 시간을 직접 바꾸지 않았다면: 경기는 1시간, 훈련은 팀 기본 시간
+  const setKind = useCallback(
+    (kind: RecordKind) =>
+      setDraft((current) => {
+        const next = { ...current, kind };
+        if (mode.kind === 'new' && !timeTouchedRef.current) {
+          const team = teams.find((item) => item.id === current.teamId);
+          if (kind === 'match') next.totalMinutes = MATCH_DEFAULT_MINUTES;
+          else if (team) next.totalMinutes = team.defaultMinutes;
+        }
+        return next;
+      }),
+    [mode.kind, teams],
+  );
   const setDate = useCallback((date: string) => patch({ date }), [patch]);
   const setMemo = useCallback((memo: string) => patch({ memo }), [patch]);
   const setOpponentName = useCallback((opponentName: string) => patch({ opponentName }), [patch]);
