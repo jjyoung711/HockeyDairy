@@ -1,7 +1,8 @@
 import { Icon } from '../../../components/ui/Icon';
 import type { MatchTeamFilter } from '../../../domain/statisticsFilters';
 import type { Team } from '../../../domain/types';
-import type { StatisticsResult } from '../utils/aggregateStatistics';
+import type { LifetimeResult, StatisticsResult } from '../utils/aggregateStatistics';
+import { LifetimeStats } from './LifetimeStats';
 import { MatchStatsSection } from './MatchStatsSection';
 import { MonthlyTimeChart } from './MonthlyTimeChart';
 import { OverviewStats } from './OverviewStats';
@@ -11,6 +12,8 @@ import '../statistics.css';
 
 interface StatisticsReportProps {
   result: StatisticsResult;
+  /** 지금까지 전체 (모든 연도) */
+  lifetime: LifetimeResult;
   /** 고를 수 있는 연도 (오름차순) */
   years: readonly number[];
   onYearChange: (year: number) => void;
@@ -26,12 +29,13 @@ interface StatisticsReportProps {
  * 한 해의 하키 리포트. 위에서 아래로: 총 시간·훈련/경기 비중 → 월별 → 팀별 → 훈련 항목별 → 경기 성적.
  * 달력 아래에 이어 붙여, 스크롤만으로 모든 통계를 본다.
  */
-export function StatisticsReport({ result, years, onYearChange, focusMonth, matchTeamOptions, matchTeam, onMatchTeamChange, onSelectRecord }: StatisticsReportProps) {
+export function StatisticsReport({ result, lifetime, years, onYearChange, focusMonth, matchTeamOptions, matchTeam, onMatchTeamChange, onSelectRecord }: StatisticsReportProps) {
   const { year } = result;
   const first = years[0] ?? year;
   const last = years[years.length - 1] ?? year;
   return (
     <section className="report" aria-labelledby="report-title" data-testid="calendar-statistics">
+      <LifetimeStats lifetime={lifetime} />
       <div className="report-head">
         <h2 className="report-title" id="report-title" data-testid="stats-year">
           {year}년 통계

@@ -15,6 +15,7 @@ import { useHorizontalSwipe } from '../features/calendar/hooks/useHorizontalSwip
 import { buildCalendarChips } from '../features/calendar/utils/calendarChips';
 import { buildMonthGrid } from '../features/calendar/utils/calendarDates';
 import { GrowthCard } from '../features/growth/GrowthCard';
+import { computeLifetime } from '../features/statistics/utils/aggregateStatistics';
 import { StatisticsReport } from '../features/statistics/components/StatisticsReport';
 import { useStatistics } from '../features/statistics/hooks/useStatistics';
 import { computeOverview, computeResultCounts } from '../features/statistics/utils/aggregateStatistics';
@@ -80,6 +81,8 @@ export function CalendarPage() {
   const gridRef = useRef<HTMLDivElement>(null);
   useHorizontalSwipe(gridRef, { onSwipeLeft: calendar.goNext, onSwipeRight: calendar.goPrev });
 
+  const lifetime = useMemo(() => computeLifetime(data.records, todayDateKey()), [data.records]);
+
   return (
     <div className="page calendar-page" data-testid="calendar-page">
       <CalendarHeader
@@ -114,6 +117,7 @@ export function CalendarPage() {
       <div className="band" aria-hidden="true" />
       <StatisticsReport
         result={stats.result}
+        lifetime={lifetime}
         years={years}
         onYearChange={(year) => setYearChoice({ base: calendarYear, year })}
         focusMonth={statsYear === calendarYear ? (monthParts?.month ?? null) : null}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HockeyRecord, Team } from '../../../domain/types';
-import { computeResultCounts, aggregateStatistics, percentOf } from './aggregateStatistics';
+import { computeLifetime, computeResultCounts, aggregateStatistics, percentOf } from './aggregateStatistics';
 
 const stamp = '2026-01-01T00:00:00.000Z';
 const teams: Team[] = [
@@ -95,7 +95,8 @@ describe('aggregateStatistics', () => {
   it('월별 시간은 1~12월을 모두 채우고 훈련·경기로 나눈다', () => {
     const result = aggregateStatistics({ records, teams, year: 2026, matchTeam: 'all' });
     expect(result.months).toHaveLength(12);
-    expect(result.months[10]).toEqual({ month: 11, totalMinutes: 375, trainingMinutes: 210, gameMinutes: 165 });
+    expect(result.months[10]).toMatchObject({ month: 11, totalMinutes: 375, trainingMinutes: 210, gameMinutes: 165 });
+    expect((result.months[10]?.trainingCount ?? 0) + (result.months[10]?.gameCount ?? 0)).toBeGreaterThan(0);
     expect(result.months[0]?.totalMinutes).toBe(0);
   });
 
@@ -106,5 +107,22 @@ describe('aggregateStatistics', () => {
       { myScore: 1, opponentScore: 2 },
     ]);
     expect(counts).toMatchObject({ games: 3, scored: 2, wins: 1, losses: 1, draws: 0, winRate: 50 });
+  });
+
+  it('지금까지: 첫 기록부터 몇 년 몇 개월, 총 횟수·시간', () => {
+    const stamp = '2026-01-01T00:00:00.000Z';
+    const base = { teamId: 'a', memo: '', createdAt: stamp, updatedAt: stamp };
+    const life = computeLifetime(
+      [
+        { ...base, id: '1', kind: 'training', date: '2023-03-15', totalMinutes: 90, skillMinutes: {} },
+        { ...base, id: '2', kind: 'match', date: '2025-06-01', totalMinutes: 60, opponentName: '레드윙즈', myScore: null, opponentScore: null },
+        { ...base, id: '3', kind: 'training', date: '2026-11-20', totalMinutes: 30, skillMinutes: {} },
+      ],
+      '2026-11-29',
+    );
+    expect(life).toMatchObject({ firstDate: '2023-03-15', years: 3, months: 8, recordCount: 3, trainingCount: 2, gameCount: 1, totalMinutes: 180 });
+    expect(computeLifetime([], '2026-11-29')).toMatchObject({ firstDate: null, recordCount: 0 });
+    expect(computeLifetime([{ ...base, id: '4', kind: 'training', date: '2026-11-20', totalMinutes: 30, skillMinutes: {} }], '2026-11-29')).toMatchObject({ years: 0, months: 0 });
+    expect(computeLifetime([{ ...base, id: '5', kind: 'training', date: '2025-11-29', totalMinutes: 30, skillMinutes: {} }], '2026-11-29')).toMatchObject({ years: 1, months: 0 });
   });
 });

@@ -89,3 +89,17 @@ test('잘못된 월 주소는 정리하고 알 수 없는 경로는 안내 화�
   await page.goto('/nope/path');
   await expect(page.getByTestId('not-found')).toBeVisible();
 });
+
+test('통계 맨 위 지금까지: 하키 몇 년 몇 개월 · 총 횟수 · 총 시간, 연도를 바꿔도 그대로', async ({ page }) => {
+  await seed(page, appData([training('2024-03-10', 'team-a', 90), training('2026-11-02', 'team-a', 60), training('2026-11-03', 'team-b', 30)]));
+  await page.goto('/calendar?month=2026-11');
+  const life = page.getByTestId('lifetime-stats');
+  await expect(life.getByTestId('lifetime-period')).toContainText('하키 2년 8개월');
+  await expect(life.getByTestId('lifetime-count')).toHaveText('3회');
+  await expect(life.getByTestId('lifetime-time')).toHaveText('3시간');
+  await page.getByRole('button', { name: '이전 연도' }).click();
+  await expect(life.getByTestId('lifetime-count')).toHaveText('3회');
+  // 시간 옆에 횟수
+  await page.getByRole('button', { name: '다음 연도' }).click();
+  await expect(page.locator('.split-legend')).toContainText('2회');
+});

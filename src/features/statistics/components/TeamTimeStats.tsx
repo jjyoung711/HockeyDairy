@@ -39,7 +39,7 @@ export function TeamTimeStats({ rows: allRows }: { rows: readonly TeamTimeRow[] 
                   <small>{percentText(row.totalMinutes / total)}</small>
                 </span>
                 <span className="team-stat-sub">
-                  {row.recordCount}회 · 훈련 {formatHoursMinutes(row.trainingMinutes)} · 경기 {formatHoursMinutes(row.gameMinutes)}
+                  {row.recordCount}회 · 훈련 {row.trainingCount}회 {formatHoursMinutes(row.trainingMinutes)} · 경기 {row.gameCount}회 {formatHoursMinutes(row.gameMinutes)}
                 </span>
               </li>
             ))}

@@ -22,8 +22,8 @@ export function monthAxis(maxMinutes: number): { maxHours: number; ticks: number
 function describe(row: MonthTimeRow): string {
   if (row.totalMinutes === 0) return '기록 없음';
   const parts = [];
-  if (row.trainingMinutes > 0) parts.push(`훈련 ${formatHoursMinutes(row.trainingMinutes)}`);
-  if (row.gameMinutes > 0) parts.push(`경기 ${formatHoursMinutes(row.gameMinutes)}`);
+  if (row.trainingCount > 0) parts.push(`훈련 ${row.trainingCount}회 ${formatHoursMinutes(row.trainingMinutes)}`);
+  if (row.gameCount > 0) parts.push(`경기 ${row.gameCount}회 ${formatHoursMinutes(row.gameMinutes)}`);
   return parts.join(' · ');
 }
 
@@ -63,6 +63,7 @@ export function MonthlyTimeChart({ rows, focusMonth }: MonthlyTimeChartProps) {
         <p className="month-readout" aria-live="polite" data-testid="month-readout">
           <span className="month-readout-month">{current.month}월</span>
           <b>{formatHoursMinutes(current.totalMinutes)}</b>
+          <span className="month-readout-count">{current.trainingCount + current.gameCount}회</span>
           <span className="month-readout-detail">{describe(current)}</span>
         </p>
       ) : null}

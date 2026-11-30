@@ -36,11 +36,15 @@ export function OverviewStats({ overview }: { overview: OverviewResult }) {
           <dl className="split-legend">
             <div style={{ '--key': TRAINING_COLOR } as CSSProperties}>
               <dt>훈련</dt>
-              <dd>{formatHoursMinutes(overview.trainingMinutes)}</dd>
+              <dd>
+                {formatHoursMinutes(overview.trainingMinutes)} <small>{overview.trainingCount}회</small>
+              </dd>
             </div>
             <div style={{ '--key': MATCH_COLOR } as CSSProperties}>
               <dt>경기</dt>
-              <dd>{formatHoursMinutes(overview.gameMinutes)}</dd>
+              <dd>
+                {formatHoursMinutes(overview.gameMinutes)} <small>{overview.recordCount - overview.trainingCount}회</small>
+              </dd>
             </div>
           </dl>
         </>

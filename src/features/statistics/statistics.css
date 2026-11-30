@@ -627,3 +627,64 @@
   font-size: 12px;
   font-weight: 600;
 }
+
+/* 지금까지 전체 */
+.lifetime {
+  margin: 8px 0 24px;
+  padding: 20px 18px;
+  border-radius: 20px;
+  background: #13294b;
+  color: #fff;
+}
+.lifetime-title {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 13px;
+  font-weight: 700;
+}
+.lifetime-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-top: 4px;
+  font-size: 18px;
+  font-weight: 700;
+}
+.lifetime-period b {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.lifetime-period small {
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 13px;
+  font-weight: 600;
+}
+.lifetime-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 12px;
+  margin: 18px 0 0;
+}
+.lifetime-grid dt {
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 12px;
+  font-weight: 700;
+}
+.lifetime-grid dd {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.lifetime-grid dd small {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 13px;
+  font-weight: 600;
+}
+.split-legend dd small,
+.month-readout-count {
+  color: var(--c-ink-3);
+  font-size: 13px;
+  font-weight: 600;
+}

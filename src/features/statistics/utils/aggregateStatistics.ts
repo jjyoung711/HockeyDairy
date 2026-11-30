@@ -47,6 +47,8 @@ export interface TeamTimeRow {
   totalMinutes: number;
   trainingMinutes: number;
   gameMinutes: number;
+  trainingCount: number;
+  gameCount: number;
   recordCount: number;
 }
 
@@ -56,6 +58,8 @@ export interface MonthTimeRow {
   totalMinutes: number;
   trainingMinutes: number;
   gameMinutes: number;
+  trainingCount: number;
+  gameCount: number;
 }
 
 export interface SkillTimeRow {
@@ -144,15 +148,20 @@ export function computeOverview(records: readonly HockeyRecord[]): OverviewResul
 export function computeTeamTimes(records: readonly HockeyRecord[], teams: readonly Team[]): TeamTimeRow[] {
   const rows = new Map<TeamId, TeamTimeRow>();
   teams.forEach((team) => {
-    rows.set(team.id, { teamId: team.id, name: team.name, color: team.color, icon: team.icon, active: team.active, totalMinutes: 0, trainingMinutes: 0, gameMinutes: 0, recordCount: 0 });
+    rows.set(team.id, { teamId: team.id, name: team.name, color: team.color, icon: team.icon, active: team.active, totalMinutes: 0, trainingMinutes: 0, gameMinutes: 0, trainingCount: 0, gameCount: 0, recordCount: 0 });
   });
   for (const record of records) {
     const row = rows.get(record.teamId);
     if (!row) continue;
     row.totalMinutes += record.totalMinutes;
     row.recordCount += 1;
-    if (record.kind === 'training') row.trainingMinutes += record.totalMinutes;
-    else row.gameMinutes += record.totalMinutes;
+    if (record.kind === 'training') {
+      row.trainingMinutes += record.totalMinutes;
+      row.trainingCount += 1;
+    } else {
+      row.gameMinutes += record.totalMinutes;
+      row.gameCount += 1;
+    }
   }
   const order = new Map(teams.map((team, index) => [team.id, index]));
   return [...rows.values()]
@@ -186,15 +195,73 @@ export function computeSkillTimes(records: readonly HockeyRecord[]): SkillTimeRo
 
 /** 1~12월 각각의 시간 (기록이 없는 달도 0으로 채운다) */
 export function computeMonthTimes(records: readonly HockeyRecord[]): MonthTimeRow[] {
-  const rows: MonthTimeRow[] = Array.from({ length: 12 }, (_, index) => ({ month: index + 1, totalMinutes: 0, trainingMinutes: 0, gameMinutes: 0 }));
+  const rows: MonthTimeRow[] = Array.from({ length: 12 }, (_, index) => ({ month: index + 1, totalMinutes: 0, trainingMinutes: 0, gameMinutes: 0, trainingCount: 0, gameCount: 0 }));
   for (const record of records) {
     const row = rows[Number(record.date.slice(5, 7)) - 1];
     if (!row) continue;
     row.totalMinutes += record.totalMinutes;
-    if (record.kind === 'training') row.trainingMinutes += record.totalMinutes;
-    else row.gameMinutes += record.totalMinutes;
+    if (record.kind === 'training') {
+      row.trainingMinutes += record.totalMinutes;
+      row.trainingCount += 1;
+    } else {
+      row.gameMinutes += record.totalMinutes;
+      row.gameCount += 1;
+    }
   }
   return rows;
+}
+
+export interface LifetimeResult {
+  firstDate: LocalDateKey | null;
+  /** 첫 기록부터 오늘까지 (달력 기준) */
+  years: number;
+  months: number;
+  totalMinutes: number;
+  recordCount: number;
+  trainingCount: number;
+  gameCount: number;
+  trainingMinutes: number;
+  gameMinutes: number;
+  activeDays: number;
+}
+
+/** 지금까지 전체: 첫 기록부터 몇 년 몇 개월, 총 몇 회·몇 시간 (모든 연도·팀) */
+export function computeLifetime(records: readonly HockeyRecord[], today: LocalDateKey): LifetimeResult {
+  let firstDate: LocalDateKey | null = null;
+  let trainingCount = 0;
+  let trainingMinutes = 0;
+  let gameMinutes = 0;
+  const days = new Set<LocalDateKey>();
+  for (const record of records) {
+    if (firstDate === null || record.date < firstDate) firstDate = record.date;
+    days.add(record.date);
+    if (record.kind === 'training') {
+      trainingCount += 1;
+      trainingMinutes += record.totalMinutes;
+    } else gameMinutes += record.totalMinutes;
+  }
+  let years = 0;
+  let months = 0;
+  if (firstDate) {
+    const [fy, fm, fd] = firstDate.split('-').map(Number) as [number, number, number];
+    const [ty, tm, td] = today.split('-').map(Number) as [number, number, number];
+    let total = (ty - fy) * 12 + (tm - fm) - (td < fd ? 1 : 0);
+    if (total < 0) total = 0;
+    years = Math.floor(total / 12);
+    months = total % 12;
+  }
+  return {
+    firstDate,
+    years,
+    months,
+    totalMinutes: trainingMinutes + gameMinutes,
+    recordCount: records.length,
+    trainingCount,
+    gameCount: records.length - trainingCount,
+    trainingMinutes,
+    gameMinutes,
+    activeDays: days.size,
+  };
 }
 
 export function filterGames(records: readonly HockeyRecord[], filters: { matchTeam: MatchTeamFilter }): MatchRecord[] {
