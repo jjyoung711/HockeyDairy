@@ -141,11 +141,15 @@ describe('이전 기록 붙여 넣기', () => {
     expect(parse('2026/11/3 블랙핑크 회장배').inputs[0]).toMatchObject({ kind: 'match', memo: '회장배' });
   });
 
-  it('경기·게임·대회라는 말이 없으면 숫자:숫자가 있어도 훈련 (상대 팀 이름과 점수가 같이 있을 때만 경기)', () => {
+  it('경기·게임이라는 말이 없으면 숫자:숫자가 있어도 훈련 (상대 팀 이름과 점수가 같이 있을 때만 경기)', () => {
     expect(parse('2026/11/10 블랙핑크 훈련 10:15').inputs[0]).toMatchObject({ kind: 'training', memo: '10:15' });
     expect(parse('2026/11/10 블랙핑크 3:0').inputs[0]).toMatchObject({ kind: 'training', memo: '3:0' });
     expect(parse('2026/11/10 블랙핑크 게임 3:0').inputs[0]).toMatchObject({ kind: 'match', myScore: 3, opponentScore: 0 });
-    expect(parse('2026/11/10 블랙핑크 대회 2:1').inputs[0]).toMatchObject({ kind: 'match', myScore: 2 });
+    // 대회는 하키 말이 아니다
+    expect(parse('2026/11/10 블랙핑크 대회 2:1').inputs[0]).toMatchObject({ kind: 'training' });
+    expect(parse('2026/11/10 한인체육대회').rows[0]).toMatchObject({ status: 'error', reason: '하키 일정이 아니에요' });
+    expect(parse('2026/11/10 가족사랑 걷기대회 1시간').rows[0]).toMatchObject({ status: 'error', reason: '하키 일정이 아니에요' });
+    expect(parse('2026/11/10 영어 말하기 대회').rows[0]).toMatchObject({ status: 'error' });
     expect(parse('2026/11/10 블랙핑크 트리걸스 3:0').inputs[0]).toMatchObject({ kind: 'match', opponentName: '트리걸스', myScore: 3 });
   });
 
@@ -176,7 +180,7 @@ describe('이전 기록 붙여 넣기', () => {
     // 대회 이름(○○배)은 경기로, 이름과 단계는 메모로
     expect(parse('2026/11/15 블랙핑크 한돈배 예선 3:2 레드윙즈').inputs[0]).toMatchObject({ kind: 'match', opponentName: '레드윙즈', memo: '한돈배 예선', myScore: 3 });
     expect(parse('2026/11/16 블랙핑크 회장배 결승').inputs[0]).toMatchObject({ kind: 'match', opponentName: '상대 미정', memo: '회장배 결승', totalMinutes: 60 });
-    expect(parse('2026/11/17 블랙핑크 대회').inputs[0]).toMatchObject({ kind: 'match', opponentName: '상대 미정' });
+    expect(parse('2026/11/17 블랙핑크 대회').inputs[0]).toMatchObject({ kind: 'training' });
     // 점수도 상대 팀도 없는 경기: 1시간, 상대 미정
     expect(parse('2026/11/13 블랙핑크 경기').inputs[0]).toMatchObject({ kind: 'match', totalMinutes: 60, opponentName: '상대 미정', myScore: null, opponentScore: null });
     expect(parse('2026/11/14 블랙핑크 경기 레드윙즈 1시간 30분').inputs[0]).toMatchObject({ totalMinutes: 90 });

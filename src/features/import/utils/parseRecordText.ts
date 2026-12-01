@@ -6,6 +6,9 @@ import { daysInMonth, isSupportedYear, pad2, type LocalDateKey } from '../../../
 import { findSameName, nameKey, normalizeName } from '../../../utils/text';
 import { guessTeamInput, isUndecidedTeamName, UNDECIDED_TEAM_NAME } from '../../../domain/teamGuess';
 import { opponentDirectoryNames } from '../../../domain/teamDirectory';
+import { CALENDAR_HOCKEY, excludedTitle, genericOnly, SCORE_NUMBER, spaceOut } from './hockeyWords';
+
+export { SCORE_NUMBER, spaceOut } from './hockeyWords';
 
 /**
  * 붙여 넣은 글을 한 줄에 기록 하나로 읽는다. (퀴즐렛 단어장 붙여 넣기처럼 너그럽게)
@@ -17,7 +20,7 @@ import { opponentDirectoryNames } from '../../../domain/teamDirectory';
  *
  * - 날짜와 팀 이름은 꼭 있어야 하고, 팀은 이미 등록된 팀만 받는다.
  * - 시간을 안 적으면 팀 기본 시간.
- * - '경기·시합·대회·vs'나 점수(3:2)가 있으면 경기, 아니면 훈련.
+ * - '경기·게임·시합·vs·○○배'가 있으면 경기, 아니면 훈련. (대회는 하키 말이 아니다)
  * - 훈련 항목 이름은 체크(0분)로, 나머지 글은 메모로.
  * - 이미 달력에 있는 날·팀·종류는 건너뛴다.
  * 오래된 브라우저를 위해 뒤쪽 확인(lookbehind) 정규식은 쓰지 않는다.
@@ -86,7 +89,7 @@ export function namePattern(name: string, suffix = ''): RegExp {
 }
 
 /** 이름 바로 뒤에 붙여 써도 되는 말 ('블랙핑크훈련', '블랙핑크3:0', '블랙핑크vs트리걸스') */
-const GLUED_AFTER = '훈련|경기|연습|레슨|시합|대회|게임|vs|\\d';
+const GLUED_AFTER = '훈련|경기|연습|레슨|시합|게임|vs|\\d';
 
 function buildNamePattern(name: string, suffix: string): RegExp {
   // 이름 안의 띄어쓰기는 있어도 없어도 된다 ('블랙 핑크' = '블랙핑크')
@@ -94,17 +97,6 @@ function buildNamePattern(name: string, suffix: string): RegExp {
   return new RegExp(`(^|[${SEP}]|vs\\.?)(${chars.join('\\s*')})${suffix}(?=$|[${SEP}]|${GLUED_AFTER})`, 'iu');
 }
 
-/**
- * 붙여 쓴 말을 띄어 준다: '하키훈련' → '하키 훈련', '블랙핑크vs트리걸스' → '블랙핑크 vs 트리걸스'.
- * 팀 이름 뒤에 붙인 말('블랙핑크경기')은 팀 이름을 찾을 때 알아본다.
- * '걷기대회'·'체육대회'·'성탄예배'처럼 하키와 상관없는 말은 띄우지 않는다 (하키 말로 읽히지 않도록).
- */
-export function spaceOut(text: string): string {
-  return text
-    .replace(/(하키)(?=훈련|경기|게임|시합|대회|레슨|연습)/gu, '$1 ')
-    .replace(/(?<=[가-힣])(vs\.?)/giu, ' $1')
-    .replace(/(?<=(?:^|[^A-Za-z])vs\.?)(?=[가-힣])/giu, ' ');
-}
 
 function clean(value: string): string {
   return value.replace(/\s+/gu, ' ').replace(SEP_RE, '').trim();
@@ -194,20 +186,14 @@ function findTeam(text: string, teams: readonly { team: Team; pattern: RegExp }[
 
 const HOURS = new RegExp(`(^|[${SEP}])(\\d{1,2}(?:\\.\\d+)?)\\s*시간(?:\\s*(\\d{1,2})\\s*분)?(?=$|[${SEP}])`, 'u');
 const MINUTES = new RegExp(`(^|[${SEP}])(\\d{1,4})\\s*분(?=$|[${SEP}])`, 'u');
-/**
- * 점수: 3:0, 2:10, 3대2. 한 팀 점수는 0~15점 (우리 하키에서 15점을 넘은 적이 없다).
- * 15보다 큰 숫자(19:30, 21:00, 7:30)나 0으로 시작하는 두 자리(9:00, 09:30)는 점수가 아니라 시각이다.
- * '1:1 레슨'·'1대1 강습'처럼 일대일을 뜻하면 점수가 아니다.
- */
-export const SCORE_NUMBER = '(?:1[0-5]|[0-9])';
 const SCORE = new RegExp(`(^|[^\\d])(${SCORE_NUMBER})\\s*(?::|：|대)\\s*(${SCORE_NUMBER})(?!\\d)(?!\\s*(?:레슨|강습|코칭|수업|과외|훈련|상담|면담|피티|PT))`, 'iu');
-const MATCH_WORD = new RegExp(`(^|[${SEP}])(경기|시합|대회|친선전|친선\\s*경기|연습\\s*경기|게임|매치|match|game)(?=$|[${SEP}])`, 'iu');
+const MATCH_WORD = new RegExp(`(^|[${SEP}])(경기|시합|친선전|친선\\s*경기|연습\\s*경기|게임|매치|match|game)(?=$|[${SEP}])`, 'iu');
 /** 경기 단계·결과 말 (상대 팀이 아니라 메모) */
 const STAGE_WORD = new RegExp(`(^|[${SEP}])(예선|본선|결승|준결승|준준결승|\\d{1,2}강|첫\\s*승|승리|패배|무승부|연습|친선|원정|홈|리그전|조별|라운드\\s*\\d*|\\d+\\s*차전)(?=$|[${SEP}])`, 'u');
-/** 대회 이름 (한돈배·회장배·○○리그·○○컵·○○토너먼트·○○대회): 경기로 보고 이름은 메모로 남긴다 */
+/** 대회 이름 (한돈배·회장배·○○리그·○○컵·○○토너먼트): 경기로 보고 이름은 메모로 남긴다. '○○대회'는 하키가 아니다 */
 /** '○○배'지만 대회가 아닌 말 (예배·선배·후배·택배·세배·건배…) */
 const NOT_CUP = '(?<![예선후택세참경숭건축재분지고])';
-const TOURNAMENT = new RegExp(`(^|[${SEP}])([가-힣A-Za-z0-9]{1,20}(?:${NOT_CUP}배|리그|컵|토너먼트|대회|챔피언십|선수권|cup|league))(?=$|[${SEP}])`, 'iu');
+const TOURNAMENT = new RegExp(`(^|[${SEP}])([가-힣A-Za-z0-9]{1,20}(?:${NOT_CUP}배|리그|컵|토너먼트|챔피언십|선수권|cup|league))(?=$|[${SEP}])`, 'iu');
 const VERSUS = new RegExp(`(^|[${SEP}])(vs\\.?)`, 'iu');
 
 /** 하키와 관련된 낱말 (팀 이름이 빠진 줄을 알아보는 데 쓴다) */
@@ -215,7 +201,7 @@ export const HOCKEY_WORD = /하키|훈련|경기|시합|대회|연습|레슨|스
 /** 팀 이름 없이도 하키 일정으로 보고 자동으로 넣는 낱말 */
 export const HOCKEY_CORE = /하키|hockey/iu;
 /** 캘린더 일정 중 팀 이름이 없어도 하키 경기로 보고 넣는 말 */
-export const MATCH_HINT = /(?:^|[\s,·()[\]/-])(?:경기|시합|대회|친선전)(?=$|[\s,·()[\]/\d-])|[가-힣A-Za-z0-9](?<![예선후택세참경숭건축재분지고])배(?=$|[\s,·()[\]/-])|리그|토너먼트|컵|챔피언십|선수권|\bvs\.?\b|\bmatch\b|\bgame\b/iu;
+export const MATCH_HINT = /(?:^|[\s,·()[\]/-])(?:경기|시합|친선전)(?=$|[\s,·()[\]/\d-])|[가-힣A-Za-z0-9](?<![예선후택세참경숭건축재분지고])배(?=$|[\s,·()[\]/-])|리그|토너먼트|컵|챔피언십|선수권|\bvs\.?\b|\bmatch\b|\bgame\b/iu;
 
 const FILLER_WORDS = new RegExp(`(^|[${SEP}])((?:아이스\\s*)?하키|(?:ice\\s*)?hockey|훈련|운동|연습|정기)(?=$|[${SEP}])`, 'giu');
 
@@ -231,10 +217,10 @@ const SKILL_PATTERNS: readonly { id: SkillId; pattern: RegExp; length: number }[
 ).sort((a, b) => b.length - a.length);
 
 /**
- * 이 글을 경기로 읽을지 (경기·게임·대회·시합·vs·○○배). 캘린더 일정에 기본 시간을 붙일 때 쓴다.
+ * 이 글을 경기로 읽을지 (경기·게임·시합·vs·○○배). 캘린더 일정에 기본 시간을 붙일 때 쓴다.
  */
 export function looksLikeMatch(text: string): boolean {
-  // 경기·게임·대회·시합·vs·○○배가 있어야 경기 (숫자만으로는 경기가 아니다)
+  // 경기·게임·시합·vs·○○배가 있어야 경기 (숫자만으로는 경기가 아니다)
   return Boolean(find(text, MATCH_WORD) || find(text, TOURNAMENT) || find(text, VERSUS));
 }
 
@@ -273,10 +259,20 @@ function firstWord(text: string): string {
   return word.length > 12 ? `${word.slice(0, 12)}…` : word;
 }
 
+/** 상대 팀 이름을 지운 글 (하키 말만 남았는지 볼 때) */
+function withoutNames(text: string, names: readonly string[]): string {
+  let rest = text;
+  for (const name of names) {
+    const hit = find(rest, namePattern(name));
+    if (hit) rest = cut(rest, hit.start, hit.end);
+  }
+  return rest;
+}
+
 // ---------- 처음 보는 팀 ----------
 
 const UNDECIDED_AT_START = /^[\s,|/·•;:]*팀\s*미정(?=$|[\s,|/·•;:()])/u;
-/** 팀 이름 바로 뒤에 올 만한 말: 종류·시간·vs·대회 */
+/** 팀 이름 바로 뒤에 올 만한 말: 종류·시간·vs */
 const AFTER_TEAM = /^(?:훈련|경기|시합|연습|레슨|친선전|친선|게임|매치|match|game|vs\.?|\d)/iu;
 /** 팀 이름으로 보지 않는 말 */
 const NOT_TEAM = /^(?:\d|오전|오후|아침|저녁|밤|정기|운동|개인|자유|레슨|강습|링크)/u;
@@ -369,6 +365,11 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
     let found: { team: Team; start: number; end: number } | null = findTeam(rest, teamPatterns);
     // 등록되지 않은 팀 이름: 새 팀으로 만들거나 팀 미정으로 (원래 이름은 메모에 남긴다)
     let memoPrefix = '';
+    // 등록한 팀이 없는 줄은 하키와 상관없는 말(대회·예배·회식·직관…)이 있으면 받지 않는다
+    if (!found && excludedTitle(rest)) {
+      error('하키 일정이 아니에요');
+      continue;
+    }
     if (!found) {
       const fresh = findNewTeam(rest);
       if (fresh) {
@@ -382,8 +383,9 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
         }
       }
     }
-    // 팀 이름 없이 '하키'·'경기'·'○○배' 같은 말만 있으면 고른 팀으로
-    const fallback = !found && options.fallbackTeam !== null && (HOCKEY_CORE.test(rest) || MATCH_HINT.test(rest)) ? pickFallback() : null;
+    // 팀 이름 없이 하키·아이스하키·한돈배가 있거나, 거의 '경기'·'훈련'뿐인 줄('경기 vs 트리걸스 3:0')만 고른 팀으로.
+    // ('노래 경기'·'걷기 대회'처럼 다른 말이 붙으면 받지 않는다)
+    const fallback = !found && options.fallbackTeam !== null && (CALENDAR_HOCKEY.test(rest) || genericOnly(withoutNames(rest, knownOpponents))) ? pickFallback() : null;
     if (!found && !fallback) {
       const word = firstWord(rest);
       error(word && !HOCKEY_WORD.test(word) ? `등록된 팀이 아니에요 · ${word}` : '팀 이름이 없어요');
@@ -408,7 +410,7 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
     const tournament = find(rest, TOURNAMENT);
     const matchWord = find(rest, MATCH_WORD) ?? tournament;
     const versus = find(rest, VERSUS);
-    // 경기·게임·대회(시합·vs·○○배 포함)라는 말이 없으면 훈련. 숫자:숫자가 있어도 훈련이고 숫자는 메모에 남긴다 ('블랙핑크 훈련 10:15').
+    // 경기·게임(시합·vs·○○배 포함)이라는 말이 없으면 훈련. 숫자:숫자가 있어도 훈련이고 숫자는 메모에 남긴다 ('블랙핑크 훈련 10:15').
     // 다만 상대 팀 이름(하키팀 목록·예전 상대)과 점수가 같이 있으면 경기 ('블랙핑크 트리걸스 3:0')
     const scoreHit = find(rest, SCORE);
     const opponentWithScore = scoreHit !== null && !matchWord && !versus && knownOpponents.some((name) => find(rest, namePattern(name)) !== null);
