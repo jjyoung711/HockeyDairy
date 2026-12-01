@@ -49,8 +49,20 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   // 캘린더 받아 오기 같은 서버 함수는 저장하지 않고 늘 새로 받는다
   if (url.pathname.startsWith('/api/')) return;
+  // 화면(HTML)은 늘 새 버전을 먼저 받고, 인터넷이 없을 때만 저장해 둔 것을 쓴다
+  // (홈 화면 앱이 예전 버전에 머물지 않도록)
   if (request.mode === 'navigate') {
-    event.respondWith(caches.match('./index.html').then((hit) => hit || fetch(request)));
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE).then((cache) => cache.put('./index.html', copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match('./index.html').then((hit) => hit || Response.error())),
+    );
     return;
   }
   event.respondWith(

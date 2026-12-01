@@ -80,7 +80,16 @@ const NOT_HOCKEY = /\bPT\b|헬스|크로스핏|예비군|민방위|소방|대피
  * 하키·아이스하키·하키 훈련·하키 게임·한돈배, 그리고 훈련·경기·대회 (다른 운동·교회·예비군 같은 말이 같이 있으면 뺀다)
  */
 const CALENDAR_HOCKEY = /하키|hockey|한돈배/iu;
-const CALENDAR_GENERIC = /(?:훈련|경기|대회)(?![가-힣])/u;
+/**
+ * 훈련·경기·대회는 제목이 거의 그 말뿐일 때만 하키로 본다 ('훈련', '경기 3:2', '대회 결승').
+ * '가족사랑 걷기대회', '노래 경기', '체육대회'처럼 다른 말이 붙으면 하키가 아니다.
+ */
+const GENERIC_WORD = /^(?:훈련|경기|대회)$/u;
+const GENERIC_OK = /^(?:훈련|경기|대회|시합|vs\.?|친선|정기|연습|예선|본선|결승|준결승|\d+강|\d+차전|\d+경기|첫승|오전|오후|아침|저녁|밤|[\d:：~\-.]+|\d+(?:시|시간|분)|\d+시\d+분)$/iu;
+function genericOnly(title: string): boolean {
+  const words = title.split(/[\s,·()[\]/|]+/u).filter(Boolean);
+  return words.some((word) => GENERIC_WORD.test(word)) && words.every((word) => GENERIC_OK.test(word));
+}
 
 /** 훈련으로 보는 말: 훈련·연습·레슨·강습과 훈련 항목 이름 ('퀸즈 스케이팅'은 경기가 아니다) */
 const TRAINING_WORD = new RegExp(
@@ -122,7 +131,7 @@ export function isHockeyTitle(rawTitle: string, teams: readonly Pick<Team, 'name
   if (teams.some((team) => namePattern(team.name, '(?:\\s*팀)?').test(title))) return true;
   if (CALENDAR_HOCKEY.test(title)) return true;
   if (OTHER_SPORT.test(title) || NOT_HOCKEY.test(title)) return false;
-  return CALENDAR_GENERIC.test(title) || directoryHits(title, ALL_DIRECTORY).length > 0;
+  return genericOnly(rawTitle.trim()) || directoryHits(title, ALL_DIRECTORY).length > 0;
 }
 
 /**

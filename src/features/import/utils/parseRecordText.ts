@@ -95,13 +95,13 @@ function buildNamePattern(name: string, suffix: string): RegExp {
 }
 
 /**
- * 붙여 쓴 말을 띄어 준다: '하키훈련' → '하키 훈련', '블랙핑크경기' → '블랙핑크 경기', '블랙핑크vs트리걸스' → '블랙핑크 vs 트리걸스'.
- * ('경기도'·'대회의실'처럼 뒤에 글자가 더 붙은 말은 그대로라 경기로 읽히지 않는다)
+ * 붙여 쓴 말을 띄어 준다: '하키훈련' → '하키 훈련', '블랙핑크vs트리걸스' → '블랙핑크 vs 트리걸스'.
+ * 팀 이름 뒤에 붙인 말('블랙핑크경기')은 팀 이름을 찾을 때 알아본다.
+ * '걷기대회'·'체육대회'·'성탄예배'처럼 하키와 상관없는 말은 띄우지 않는다 (하키 말로 읽히지 않도록).
  */
 export function spaceOut(text: string): string {
   return text
-    .replace(/(?<=[가-힣A-Za-z0-9])(훈련|경기|시합|연습|레슨|대회)/gu, ' $1')
-    .replace(/(하키)(게임)/gu, '$1 $2')
+    .replace(/(하키)(?=훈련|경기|게임|시합|대회|레슨|연습)/gu, '$1 ')
     .replace(/(?<=[가-힣])(vs\.?)/giu, ' $1')
     .replace(/(?<=(?:^|[^A-Za-z])vs\.?)(?=[가-힣])/giu, ' ');
 }
@@ -209,7 +209,7 @@ export const HOCKEY_WORD = /하키|훈련|경기|시합|대회|연습|레슨|스
 /** 팀 이름 없이도 하키 일정으로 보고 자동으로 넣는 낱말 */
 export const HOCKEY_CORE = /하키|hockey/iu;
 /** 캘린더 일정 중 팀 이름이 없어도 하키 경기로 보고 넣는 말 */
-export const MATCH_HINT = /경기|시합|대회|친선전|[가-힣A-Za-z0-9](?<![예선후택세참경숭건축재분지고])배(?=$|[\s,·()[\]/-])|리그|토너먼트|컵|챔피언십|선수권|\bvs\.?\b|\bmatch\b|\bgame\b/iu;
+export const MATCH_HINT = /(?:^|[\s,·()[\]/-])(?:경기|시합|대회|친선전)(?=$|[\s,·()[\]/\d-])|[가-힣A-Za-z0-9](?<![예선후택세참경숭건축재분지고])배(?=$|[\s,·()[\]/-])|리그|토너먼트|컵|챔피언십|선수권|\bvs\.?\b|\bmatch\b|\bgame\b/iu;
 
 const FILLER_WORDS = new RegExp(`(^|[${SEP}])((?:아이스\\s*)?하키|(?:ice\\s*)?hockey|훈련|운동|연습|정기)(?=$|[${SEP}])`, 'giu');
 
@@ -293,7 +293,9 @@ function findNewTeam(text: string): { name: string; start: number; end: number }
   if (MATCH_WORD.test(word) || TOURNAMENT.test(word) || STAGE_WORD.test(word) || VERSUS.test(word)) return null;
   if (SKILL_PATTERNS.some(({ pattern }) => pattern.test(word))) return null;
   const next = text.slice(end).replace(new RegExp(`^[${SEP}]+`, 'u'), '');
-  if (next && !AFTER_TEAM.test(next) && !readMinutes(next).minutes && !SKILL_PATTERNS.some(({ pattern }) => find(next, pattern)?.start === 0)) return null;
+  // 팀 이름 바로 뒤가 종류·시간·훈련 항목이어야 한다. ('어린이 예배 1시간'처럼 뒤쪽 어딘가에 시간이 있다고 팀으로 보지 않는다)
+  const timeFirst = find(next, HOURS)?.start === 0 || find(next, MINUTES)?.start === 0;
+  if (next && !AFTER_TEAM.test(next) && !timeFirst && !SKILL_PATTERNS.some(({ pattern }) => find(next, pattern)?.start === 0)) return null;
   return { name: normalizeName(word), start: 0, end };
 }
 

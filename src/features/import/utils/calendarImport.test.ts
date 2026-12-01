@@ -49,8 +49,8 @@ describe('구글 캘린더 내보내기 파일', () => {
   });
 
   it('팀 이름이 없으면 하키·아이스하키·한돈배·훈련·경기·대회만 고르고, 교회·예비군·다른 운동은 뺀다', () => {
-    const titles = ['주일 예배', '수요 예배', '청년부 수련회', '예비군 훈련', 'PT 훈련', '경기도 여행', '찬양 대회', '회장배', '블랙핑크 예배 후 모임', '하키 게임', '하키 훈련', '훈련', '대회', '경기 vs 볼트 2:10', '퀸즈 연습'];
-    const ics = ['BEGIN:VCALENDAR', ...titles.flatMap((title, index) => ['BEGIN:VEVENT', `UID:e${index}`, `DTSTART;VALUE=DATE:202501${String(index + 10)}`, `SUMMARY:${title}`, 'END:VEVENT']), 'END:VCALENDAR'].join('\n');
+    const titles = ['어린이 예배', '경비실 택배 맡기기', '재희 성탄예배', '당근 택배', '가족사랑 걷기대회', '조수남 선배 발표', '체육대회', '노래 경기', '가족 대회', '주일 예배', '수요 예배', '청년부 수련회', '예비군 훈련', 'PT 훈련', '경기도 여행', '찬양 대회', '회장배', '블랙핑크 예배 후 모임', '하키 게임', '하키 훈련', '훈련', '대회', '경기 vs 볼트 2:10', '퀸즈 연습'];
+    const ics = ['BEGIN:VCALENDAR', ...titles.flatMap((title, index) => ['BEGIN:VEVENT', `UID:e${index}`, `DTSTART;VALUE=DATE:2025${String(Math.floor(index / 20) + 1).padStart(2, '0')}${String((index % 20) + 10)}`, `SUMMARY:${title}`, 'END:VEVENT']), 'END:VCALENDAR'].join('\n');
     const result = calendarToLines([{ name: 'a.ics', text: ics }], { teams, today });
     expect(result.rows.map((row) => row.line.replace(/^\S+ /u, ''))).toEqual([
       '블랙핑크 예배 후 모임 1시간 30분',
@@ -71,10 +71,10 @@ describe('구글 캘린더 내보내기 파일', () => {
     expect(lines).toEqual([
       '경기 vs 트리걸스 1시간',
       '블랙핑크 경기 vs 부산 블루윙스 2:1 1시간',
-      '블랙핑크 경기 vs 서울대캐피탈스 1시간',
+      '블랙핑크경기 vs 서울대캐피탈스 1시간',
       '경기 vs 그리핀스 친선 1시간',
       '트리걸스 훈련 1시간 30분',
-      '블랙핑크 훈련 1시간 30분',
+      '블랙핑크훈련 1시간 30분',
       '하키 게임 1시간',
       '경기 vs 버팔로윙스 3:3 1시간',
     ]);

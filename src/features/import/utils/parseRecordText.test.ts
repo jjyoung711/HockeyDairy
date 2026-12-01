@@ -127,6 +127,14 @@ describe('이전 기록 붙여 넣기', () => {
     expect(result.rows[1]?.line).toBe(2);
   });
 
+  it('예전 캘린더 줄처럼 뒤쪽에 시간만 있으면 첫 낱말을 팀으로 만들지 않는다', () => {
+    const result = parse(['2022/8/8 어린이 예배 1시간', '2022/11/24 경비실 택배 맡기기 1시간', '2023/5/20 가족사랑 걷기대회 1시간', '2023/7/21 조수남 선배 발표 1시간'].join('\n'));
+    expect(result.readyCount).toBe(0);
+    expect(result.newTeams).toEqual([]);
+    // 팀 이름 바로 뒤에 시간·종류를 적으면 새 팀
+    expect(parse('2022/8/9 로켓츠 1시간 30분').newTeams.map((team) => team.name)).toEqual(['로켓츠']);
+  });
+
   it('예배·선배·택배처럼 ○배로 끝나도 대회가 아닌 말은 경기로 보지 않는다', () => {
     expect(parse('2026/11/1 주일 예배').rows[0]).toMatchObject({ status: 'error' });
     expect(parse('2026/11/2 블랙핑크 선배랑 훈련').inputs[0]).toMatchObject({ kind: 'training' });

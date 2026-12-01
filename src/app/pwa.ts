@@ -45,7 +45,35 @@ export function installPwa(): void {
   });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => undefined);
+      navigator.serviceWorker
+        .register('./sw.js', { updateViaCache: 'none' })
+        .then((registration) => {
+          // 앱을 다시 볼 때마다 새 버전이 있는지 확인한다
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') void registration.update().catch(() => undefined);
+          });
+        })
+        .catch(() => undefined);
+    });
+    // 새 버전이 켜지면 한 번 새로 고쳐 바로 새 버전으로 (처음 설치할 때는 빼고)
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let reloaded = false;
+    const reload = () => {
+      if (reloaded) return;
+      reloaded = true;
+      window.location.reload();
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController) return;
+      // 무언가 입력하는 중이면 기다렸다가 다음에 앱을 다시 볼 때 새로 고친다
+      const typing = document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement;
+      if (!typing) {
+        reload();
+        return;
+      }
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') reload();
+      });
     });
   }
   // 기록이 브라우저 정리로 지워지지 않게 요청 (거절돼도 앱은 그대로 동작)
