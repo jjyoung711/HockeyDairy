@@ -158,14 +158,7 @@ export function CalendarSyncPage() {
   return (
     <div className="page sync-page" data-testid="calendar-sync-page">
       <PageHeader title="캘린더 연결" backLabel="설정" onBack={() => goUp(routeBuilders.settings())} />
-      <p className="sync-lead">캘린더 주소를 한 번 넣어 두면, 앱을 열 때마다 지난 하키 일정이 저절로 기록돼요. 이제 캘린더만 적으면 돼요.</p>
 
-      {!CALENDAR_FEED_ENABLED ? (
-        <p className="notice notice--warning section" data-testid="sync-unavailable">
-          <Icon name="alert" size={20} />
-          <span>홈 화면에 추가한 웹앱에서만 돼요.</span>
-        </p>
-      ) : null}
 
       {feed ? (
         <section className="sync-card section" data-testid="sync-connected">
@@ -273,36 +266,6 @@ export function CalendarSyncPage() {
             연결
           </Button>
 
-          <details className="import-guide sync-guide" open>
-            <summary>주소 찾는 법</summary>
-            <p className="import-guide-title">구글 캘린더 (아이폰에서 구글 계정 캘린더를 써도 이쪽)</p>
-            <ol>
-              <li>컴퓨터 또는 사파리에서 calendar.google.com (휴대폰은 주소창 aA → 데스크톱 웹사이트 요청)</li>
-              <li>왼쪽 하키 캘린더 옆 ⋮ → 설정 및 공유</li>
-              <li>아래쪽 캘린더 통합 → iCal 형식의 비공개 주소 (눈 모양을 눌러 보이게) 복사</li>
-            </ol>
-            <p className="import-guide-title">아이폰 캘린더 (iCloud 캘린더만)</p>
-            <ol>
-              <li>캘린더 앱 → 아래쪽 캘린더 → 하키 캘린더 옆 ⓘ</li>
-              <li>공개 캘린더 켜기 → 링크 공유 → 복사</li>
-              <li>공개 캘린더가 안 보이면 구글 캘린더예요 → 위 구글 방법으로</li>
-            </ol>
-            <p className="import-guide-title">가져오는 일정</p>
-            <ol>
-              <li>하키·아이스하키·한돈배가 있거나, 내 팀 이름과 훈련·경기·점수·링크 이름만 적힌 일정</li>
-              <li>다른 하키팀 이름(트리걸스 등)이 있으면 그 팀과의 경기로</li>
-              <li>훈련·경기는 그 말만 있을 때만 (노래 경기는 빼요). 대회는 하키 말이 아니라 대회가 들어간 일정은 빼요</li>
-              <li>교회·택배·회식·직관·장비 사기·가족 하키·다른 운동 일정은 빼요</li>
-            </ol>
-            <p className="import-guide-title">일정 제목 적는 법</p>
-            <ol>
-              <li>훈련: 블랙핑크 훈련 → 1시간 30분</li>
-              <li>경기: 블랙핑크 경기 트리걸스 3:0 또는 블랙핑크 트리걸스 3:0 → 1시간, 상대·점수까지</li>
-              <li>경기·게임이라는 말이나 상대 팀 이름이 없으면 훈련 (10:15 같은 숫자는 메모로)</li>
-              <li>점수는 한 팀 0~15점. 경기 끝나고 제목에 붙여도 고쳐져요</li>
-            </ol>
-            <p className="import-guide-end">하키 일정만 모아 둔 캘린더를 쓰면 가장 깔끔해요. 다른 캘린더라도 팀 이름이나 '하키'·'경기'가 들어간 일정만 가져와요. 주소는 이 휴대폰에만 저장돼요.</p>
-          </details>
         </section>
       )}
     </div>

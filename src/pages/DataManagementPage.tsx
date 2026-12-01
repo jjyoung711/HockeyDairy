@@ -60,7 +60,7 @@ export function DataManagementPage() {
   return (
     <div className="page" data-testid="data-page">
       <PageHeader
-        title="백업·복원"
+        title="내보내기"
         backLabel={data.onboarded ? '설정' : '처음으로'}
         onBack={() => goUp(data.onboarded ? routeBuilders.settings() : routeBuilders.onboardingName())}
       />

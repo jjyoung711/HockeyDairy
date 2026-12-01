@@ -93,7 +93,7 @@ export function SettingsPage() {
           onSelect={() => navigate(routeBuilders.calendarSync())}
         />
         <SettingsMenuItem icon="clipboard" label="이전 기록 복원" onSelect={() => navigate(routeBuilders.importRecords())} />
-        <SettingsMenuItem icon="download" label="백업·복원" onSelect={() => navigate(routeBuilders.data())} />
+        <SettingsMenuItem icon="download" label="내보내기" onSelect={() => navigate(routeBuilders.data())} />
         <SettingsMenuItem icon="trash" label="처음부터 다시" onSelect={() => setResetOpen(true)} />
       </ul>
       <ConfirmDialog
