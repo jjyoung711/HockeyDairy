@@ -231,12 +231,11 @@ const SKILL_PATTERNS: readonly { id: SkillId; pattern: RegExp; length: number }[
 ).sort((a, b) => b.length - a.length);
 
 /**
- * 이 글을 경기로 읽을지 (경기·대회·vs·점수). 캘린더 일정에 기본 시간을 붙일 때 쓴다.
- * 하키 기록에 시각은 적지 않으니 숫자:숫자는 늘 점수로 본다 (예: '블랙핑크 트리걸스 2:10'도 경기).
+ * 이 글을 경기로 읽을지 (경기·게임·대회·시합·vs·○○배). 캘린더 일정에 기본 시간을 붙일 때 쓴다.
  */
 export function looksLikeMatch(text: string): boolean {
-  if (find(text, MATCH_WORD) || find(text, TOURNAMENT) || find(text, VERSUS)) return true;
-  return find(text, SCORE) !== null;
+  // 경기·게임·대회·시합·vs·○○배가 있어야 경기 (숫자만으로는 경기가 아니다)
+  return Boolean(find(text, MATCH_WORD) || find(text, TOURNAMENT) || find(text, VERSUS));
 }
 
 function readMinutes(text: string): { minutes: number | null; rest: string; error?: string } {
@@ -409,11 +408,14 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
     const tournament = find(rest, TOURNAMENT);
     const matchWord = find(rest, MATCH_WORD) ?? tournament;
     const versus = find(rest, VERSUS);
-    // 숫자:숫자는 시각이 아니라 늘 점수 (2:10, 10:12도 경기)
-    const score = find(rest, SCORE);
+    // 경기·게임·대회(시합·vs·○○배 포함)라는 말이 없으면 훈련. 숫자:숫자가 있어도 훈련이고 숫자는 메모에 남긴다 ('블랙핑크 훈련 10:15').
+    // 다만 상대 팀 이름(하키팀 목록·예전 상대)과 점수가 같이 있으면 경기 ('블랙핑크 트리걸스 3:0')
+    const scoreHit = find(rest, SCORE);
+    const opponentWithScore = scoreHit !== null && !matchWord && !versus && knownOpponents.some((name) => find(rest, namePattern(name)) !== null);
+    const score = matchWord || versus || opponentWithScore ? scoreHit : null;
     let input: RecordInput;
 
-    if (score || matchWord || versus) {
+    if (matchWord || versus || opponentWithScore) {
       if (time.minutes === null) totalMinutes = MATCH_DEFAULT_MINUTES;
       // 점수는 선택: 없으면 상대 팀만 읽는다 (예: 경기 레드윙즈)
       const myScore = score ? Number(score.groups[0]) : null;

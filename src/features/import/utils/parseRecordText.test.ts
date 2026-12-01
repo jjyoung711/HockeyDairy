@@ -141,6 +141,14 @@ describe('이전 기록 붙여 넣기', () => {
     expect(parse('2026/11/3 블랙핑크 회장배').inputs[0]).toMatchObject({ kind: 'match', memo: '회장배' });
   });
 
+  it('경기·게임·대회라는 말이 없으면 숫자:숫자가 있어도 훈련 (상대 팀 이름과 점수가 같이 있을 때만 경기)', () => {
+    expect(parse('2026/11/10 블랙핑크 훈련 10:15').inputs[0]).toMatchObject({ kind: 'training', memo: '10:15' });
+    expect(parse('2026/11/10 블랙핑크 3:0').inputs[0]).toMatchObject({ kind: 'training', memo: '3:0' });
+    expect(parse('2026/11/10 블랙핑크 게임 3:0').inputs[0]).toMatchObject({ kind: 'match', myScore: 3, opponentScore: 0 });
+    expect(parse('2026/11/10 블랙핑크 대회 2:1').inputs[0]).toMatchObject({ kind: 'match', myScore: 2 });
+    expect(parse('2026/11/10 블랙핑크 트리걸스 3:0').inputs[0]).toMatchObject({ kind: 'match', opponentName: '트리걸스', myScore: 3 });
+  });
+
   it('15보다 큰 숫자는 시각이라 점수가 아니다 (점수는 0~15)', () => {
     expect(parse('2026/11/10 블랙핑크 훈련 19:30').inputs[0]).toMatchObject({ kind: 'training', memo: '19:30' });
     expect(parse('2026/11/10 블랙핑크 훈련 7:30').inputs[0]).toMatchObject({ kind: 'training', memo: '7:30' });
@@ -159,10 +167,12 @@ describe('이전 기록 붙여 넣기', () => {
     expect(parse('2026/11/10 블랙핑크 트리걸스 3:0').inputs[0]).toMatchObject({ kind: 'match', myScore: 3, opponentScore: 0 });
   });
 
-  it('숫자:숫자는 뒤가 두 자리여도 시각이 아니라 점수로 읽어 경기로 넣는다', () => {
+  it('상대 팀 이름·경기라는 말과 같이 있는 숫자:숫자는 뒤가 두 자리여도 점수', () => {
     expect(parse('2026/11/11 블랙핑크 트리걸스 2:10').inputs[0]).toMatchObject({ kind: 'match', opponentName: '트리걸스', myScore: 2, opponentScore: 10, totalMinutes: 60 });
     expect(parse('2026/11/12 블랙핑크 트리걸스 10:12').inputs[0]).toMatchObject({ kind: 'match', myScore: 10, opponentScore: 12 });
-    expect(parse('2026/11/12 블랙핑크 3:2 아이스킹즈 첫 승').inputs[0]).toMatchObject({ kind: 'match', opponentName: '아이스킹즈', memo: '첫 승' });
+    expect(parse('2026/11/12 블랙핑크 경기 3:2 아이스킹즈 첫 승').inputs[0]).toMatchObject({ kind: 'match', opponentName: '아이스킹즈', memo: '첫 승' });
+    // 처음 보는 이름이고 경기라는 말이 없으면 훈련
+    expect(parse('2026/11/12 블랙핑크 3:2 아이스킹즈 첫 승').inputs[0]).toMatchObject({ kind: 'training' });
     // 대회 이름(○○배)은 경기로, 이름과 단계는 메모로
     expect(parse('2026/11/15 블랙핑크 한돈배 예선 3:2 레드윙즈').inputs[0]).toMatchObject({ kind: 'match', opponentName: '레드윙즈', memo: '한돈배 예선', myScore: 3 });
     expect(parse('2026/11/16 블랙핑크 회장배 결승').inputs[0]).toMatchObject({ kind: 'match', opponentName: '상대 미정', memo: '회장배 결승', totalMinutes: 60 });
