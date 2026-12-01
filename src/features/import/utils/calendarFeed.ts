@@ -134,7 +134,8 @@ export async function fetchFeedText(url: string, fetcher: typeof fetch = fetch):
 
 /** 캘린더 내용 → 지난 하키 일정 (오늘까지) */
 export function feedRows(text: string, teams: readonly Team[], today: LocalDateKey): CalendarRow[] {
-  return calendarToLines([{ name: '연결된 캘린더', text }], { teams, today }).rows;
+  // 자동으로 넣는 쪽이라 애매한 일정은 빼고 하키 일정만
+  return calendarToLines([{ name: '연결된 캘린더', text }], { teams, today }).rows.filter((row) => !row.doubtful);
 }
 
 export function feedLines(text: string, teams: readonly Team[], today: LocalDateKey): string[] {

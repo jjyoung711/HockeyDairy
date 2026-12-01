@@ -3,8 +3,9 @@ import { daysInMonth, pad2, type LocalDateKey } from '../../../utils/localDate';
 import { MATCH_DEFAULT_MINUTES } from '../../../domain/recordKinds';
 import { compactKey, isCommonWordTeam, opponentDirectoryNames } from '../../../domain/teamDirectory';
 import { TRAINING_SKILLS } from '../../../domain/trainingSkills';
-import { looksLikeMatch, namePattern } from './parseRecordText';
+import { DOUBT_MARK, looksLikeMatch, namePattern } from './parseRecordText';
 import {
+  OTHER_SPORT,
   CALENDAR_HOCKEY,
   CUE_WORD,
   excludedTitle,
@@ -71,6 +72,8 @@ export interface CalendarRow {
   line: string;
   /** 같은 일정을 알아보는 열쇠 (UID@날짜): 제목을 고치면 줄은 바뀌어도 열쇠는 같다 */
   key: string;
+  /** 하키인지 애매해 사람이 골라야 하는 일정 (자동 연결에서는 넣지 않는다) */
+  doubtful?: boolean;
 }
 
 export interface CalendarLinesResult {
@@ -80,6 +83,8 @@ export interface CalendarLinesResult {
   picked: number;
   /** 하키와 상관없거나 취소된 일정 수 */
   ignored: number;
+  /** 하키인지 애매해 사람이 골라야 하는 일정 수 */
+  doubtful: number;
   /** 아직 오지 않은 반복·일정이라 뺀 수 */
   future: number;
   calendars: number;
@@ -128,6 +133,17 @@ function directoryHits(text: string, names: readonly string[]): NameHit[] {
     if (hit && !hits.some((other) => hit.start < other.end && other.start < hit.end)) hits.push(hit);
   }
   return hits.sort((a, b) => a.start - b.start);
+}
+
+/** 하키일 수도 있는 말 (사람이 고를 목록에 올린다) */
+const HINT_WORD = /하키|hockey|경기|게임|훈련|연습|레슨|강습|시합|대회|리그|토너먼트|vs|스케이트|스케이팅|링크|빙상|퍽|골리|슈팅|[가-힣]{2,}(?<![예선후택세참경숭건축재분지고])배(?![가-힣])/iu;
+
+/** 하키인지 애매한 일정: 하키일 수도 있는 말·점수·팀 이름이 있다 */
+export function hockeyHint(rawTitle: string, teams: readonly Pick<Team, 'name'>[]): boolean {
+  const title = spaceOut(rawTitle);
+  if (HINT_WORD.test(title) || hasScore(title)) return true;
+  if (teams.some((team) => findName(title, team.name) !== null)) return true;
+  return directoryHits(title, opponentDirectoryNames([])).length > 0;
 }
 
 /** 일정 제목이 하키 일정인지. 띄어쓰기는 상관없다. (규칙은 위 설명) */
@@ -456,15 +472,18 @@ export function calendarToLines(files: readonly CalendarFile[], options: { teams
       // 팀 이름이 없으면 하키·아이스하키·한돈배·훈련·경기·대회가 있는 일정만 (교회 예배·헬스 PT 같은 건 뺀다)
       // 팀 이름으로 만든 캘린더(예: '블랙핑크' 캘린더)의 일정은 제목 앞에 그 팀 이름이 있는 것처럼 본다
       const hockey = isHockeyTitle(summary, options.teams) || (calendarTeam !== null && isHockeyTitle(`${calendarTeam.name} ${summary}`, options.teams));
-      if (!hockey) {
+      // 하키인지 애매한 일정(경기·대회·훈련·점수·팀 이름 같은 말이 있는데 하키로 보기 어려운 것)은
+      // 넣을지 사람이 고르도록 '[확인]'을 붙여 같이 보낸다. 아무 힌트도 없는 일정은 뺀다
+      const doubtful = !hockey && hockeyHint(summary, options.teams) && !OTHER_SPORT.test(spaceOut(summary));
+      if (!hockey && !doubtful) {
         ignored += 1;
         continue;
       }
       // 제목에 팀이 없으면 캘린더 이름의 팀
-      const filler = ownTeam ? null : calendarTeam;
+      const filler = ownTeam || doubtful ? null : calendarTeam;
       // 일정 길이와 상관없이 훈련은 1시간 30분, 경기는 1시간 (제목에 시간을 적었으면 그대로)
       // 내 팀이 아닌 하키팀 이름이 있으면 경기로 다시 적는다
-      const title = matchTitle(summary, options.teams, ownTeam, filler !== null) ?? summary;
+      const title = (doubtful ? null : matchTitle(summary, options.teams, ownTeam, filler !== null)) ?? summary;
       const hasOwnTime = /\d\s*(?:시간|분)/u.test(title);
       const fixedTime = hasOwnTime ? undefined : looksLikeMatch(title) ? `${MATCH_DEFAULT_MINUTES / 60}시간` : CALENDAR_TRAINING_TIME;
       const expanded = expandDates(event, options.today);
@@ -472,14 +491,15 @@ export function calendarToLines(files: readonly CalendarFile[], options: { teams
       const skip = event.rrule ? moved.get(event.uid) : undefined;
       for (const date of expanded.dates) {
         if (skip?.has(date)) continue;
-        const parts = [slashDate(date), filler?.name, title || undefined, fixedTime];
-        rows.push({ date, line: parts.filter(Boolean).join(' '), key: `${event.uid || event.summary}@${date}` });
+        const parts = [slashDate(date), filler?.name, title || undefined, fixedTime, doubtful ? DOUBT_MARK : undefined];
+        rows.push({ date, line: parts.filter(Boolean).join(' '), key: `${event.uid || event.summary}@${date}`, ...(doubtful ? { doubtful: true } : {}) });
       }
     }
   }
 
   rows.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-  return { text: rows.map((row) => row.line).join('\n'), rows, picked: rows.length, ignored, future, calendars: files.length };
+  const doubtfulCount = rows.filter((row) => row.doubtful).length;
+  return { text: rows.map((row) => row.line).join('\n'), rows, picked: rows.length - doubtfulCount, doubtful: doubtfulCount, ignored, future, calendars: files.length };
 }
 
 /** 붙여 넣은 글 안의 캘린더(ICS) 내용을 하키 일정 줄로 바꾼다. 캘린더 내용이 없으면 null */

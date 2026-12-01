@@ -52,20 +52,26 @@ describe('구글 캘린더 내보내기 파일', () => {
     const titles = ['어린이 예배', '경비실 택배 맡기기', '재희 성탄예배', '당근 택배', '가족사랑 걷기대회', '조수남 선배 발표', '체육대회', '노래 경기', '가족 대회', '주일 예배', '수요 예배', '청년부 수련회', '예비군 훈련', 'PT 훈련', '경기도 여행', '찬양 대회', '회장배', '블랙핑크 예배 후 모임', '하키 게임', '하키 훈련', '훈련', '대회', '경기 vs 볼트 2:10', '퀸즈 연습'];
     const ics = ['BEGIN:VCALENDAR', ...titles.flatMap((title, index) => ['BEGIN:VEVENT', `UID:e${index}`, `DTSTART;VALUE=DATE:2025${String(Math.floor(index / 20) + 1).padStart(2, '0')}${String((index % 20) + 10)}`, `SUMMARY:${title}`, 'END:VEVENT']), 'END:VCALENDAR'].join('\n');
     const result = calendarToLines([{ name: 'a.ics', text: ics }], { teams, today });
-    expect(result.rows.map((row) => row.line.replace(/^\S+ /u, ''))).toEqual([
+    expect(result.rows.filter((row) => !row.doubtful).map((row) => row.line.replace(/^\S+ /u, ''))).toEqual([
       '하키 게임 1시간',
       '하키 훈련 1시간 30분',
       '훈련 1시간 30분',
       '경기 vs 볼트 2:10 1시간',
       '퀸즈 연습 1시간 30분',
     ]);
+    // 대회·훈련·경기 같은 말이 있어 애매한 일정은 '[확인]'을 붙여 사람이 고르게 한다 (예배·택배처럼 힌트가 없으면 아예 빼고)
+    const doubtful = result.rows.filter((row) => row.doubtful).map((row) => row.line.replace(/^\S+ /u, ''));
+    expect(doubtful).toContain('가족사랑 걷기대회 1시간 30분 [확인]');
+    expect(doubtful).toContain('노래 경기 1시간 [확인]');
+    expect(doubtful.some((line) => /예배 1|택배|선배/u.test(line))).toBe(false);
+    expect(result.doubtful).toBe(doubtful.length);
   });
 
   it('하키팀 목록에 있는 다른 팀 이름이 있으면 하키 경기로 읽는다 (띄어쓰기 상관없이)', () => {
     const titles = ['트리걸스', '블랙핑크 부산블루윙스 2:1', '블랙핑크경기 vs 서울대캐피탈스', '그리핀스 친선', '트리걸스 훈련', '블랙핑크훈련', '하키게임', '크러쉬 콘서트', '버팔로 윙스 경기 3:3', '버팔로 윙스 3:3'];
     const ics = ['BEGIN:VCALENDAR', ...titles.flatMap((title, index) => ['BEGIN:VEVENT', `UID:d${index}`, `DTSTART;VALUE=DATE:202502${String(index + 10)}`, `SUMMARY:${title}`, 'END:VEVENT']), 'END:VCALENDAR'].join('\n');
     const result = calendarToLines([{ name: 'a.ics', text: ics }], { teams, today });
-    const lines = result.rows.map((row) => row.line.replace(/^\S+ /u, ''));
+    const lines = result.rows.filter((row) => !row.doubtful).map((row) => row.line.replace(/^\S+ /u, ''));
     expect(lines).toEqual([
       '경기 vs 트리걸스 1시간',
       '블랙핑크 경기 vs 부산 블루윙스 2:1 1시간',
@@ -76,7 +82,7 @@ describe('구글 캘린더 내보내기 파일', () => {
       '하키 게임 1시간',
       '경기 vs 버팔로윙스 3:3 1시간',
     ]);
-    const parsed = parseRecordText(result.text, { teams, existing: [], today, fallbackTeam: 'undecided' });
+    const parsed = parseRecordText(result.rows.filter((row) => !row.doubtful).map((row) => row.line).join('\n'), { teams, existing: [], today, fallbackTeam: 'undecided' });
     expect(parsed.rows.map((row) => (row.status === 'ready' ? [row.team.name, row.input.kind, row.input.kind === 'match' ? row.input.opponentName : row.input.memo] : row.status))).toEqual([
       ['팀 미정', 'match', '트리걸스'],
       ['블랙핑크', 'match', '부산 블루윙스'],
@@ -107,9 +113,12 @@ describe('구글 캘린더 내보내기 파일', () => {
       'END:VCALENDAR',
     ].join('\r\n');
     const result = calendarToLines(await readCalendarFiles('basic.ics', new TextEncoder().encode(ics)), { teams, today });
-    expect(result.text.split('\n')).toEqual(['2025/1/10 아이스하키 1시간 30분', '2025/1/15 Hockey night 1시간 30분', '2025/1/16 한돈배 1시간', '2025/1/17 경기 1시간']);
-    expect(result.ignored).toBe(5);
-    const parsed = parseRecordText(result.text, { teams, existing: [], today, fallbackTeam: teams[0] ?? null });
+    const hockey = result.rows.filter((row) => !row.doubtful).map((row) => row.line);
+    expect(hockey).toEqual(['2025/1/10 아이스하키 1시간 30분', '2025/1/15 Hockey night 1시간 30분', '2025/1/16 한돈배 1시간', '2025/1/17 경기 1시간']);
+    // 장보기·축구 경기·야구 대회는 빼고, PT 훈련·블랙핑크 저녁 모임은 사람이 고르게
+    expect(result.ignored).toBe(3);
+    expect(result.rows.filter((row) => row.doubtful).map((row) => row.line)).toEqual(['2025/1/13 PT 훈련 1시간 30분 [확인]', '2025/1/14 블랙핑크 저녁 모임 1시간 30분 [확인]']);
+    const parsed = parseRecordText(hockey.join('\n'), { teams, existing: [], today, fallbackTeam: teams[0] ?? null });
     expect(parsed.inputs.map((input) => [input.date, input.teamId, input.memo])).toEqual([
       ['2025-01-10', 'bp', ''],
       ['2025-01-15', 'bp', 'night'],

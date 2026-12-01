@@ -10,7 +10,8 @@ const POS = `블랙핑크|블랙핑크 훈련|블랙핑크 목동|블랙핑크 �
 function run(titles: string[]) {
   const ics = ['BEGIN:VCALENDAR', ...titles.flatMap((t, i) => ['BEGIN:VEVENT', `UID:u${i}`, `DTSTART;VALUE=DATE:2025${String(Math.floor(i / 25) + 1).padStart(2, '0')}${String((i % 25) + 1).padStart(2, '0')}`, `SUMMARY:${t}`, 'END:VEVENT']), 'END:VCALENDAR'].join('\n');
   const rows = calendarToLines([{ name: 'personal@gmail.com.ics', text: ics }], { teams, today: '2026-12-01' as any }).rows;
-  return rows.map((row) => titles[Number(row.key.split('@')[0]!.slice(1))]!);
+  // 하키로 넣는 줄만 (애매한 줄은 '[확인]'을 붙여 사람이 고르게 한다)
+  return rows.filter((row) => !row.doubtful).map((row) => titles[Number(row.key.split('@')[0]!.slice(1))]!);
 }
 test(`하키가 아닌 일정 ${NON.length}개는 하나도 가져오지 않는다`, () => {
   expect(run(NON)).toEqual([]);
@@ -19,7 +20,7 @@ test(`하키가 아닌 일정 ${NON.length}개는 하나도 가져오지 않는�
 test('팀 이름으로 만든 캘린더도 하키 아닌 일정은 뺀다', () => {
   const ics = ['BEGIN:VCALENDAR', 'X-WR-CALNAME:블랙핑크 일정', ...['정기 운동', '단체사진 촬영', '훈련', '회식', '목동 저녁', '트리걸스 3:1'].flatMap((t, i) => ['BEGIN:VEVENT', `UID:c${i}`, `DTSTART;VALUE=DATE:202503${String(i + 10)}`, `SUMMARY:${t}`, 'END:VEVENT']), 'END:VCALENDAR'].join('\n');
   const rows = calendarToLines([{ name: 'club.ics', text: ics }], { teams, today: '2026-12-01' as any }).rows;
-  expect(rows.map((row) => row.line.replace(/^\S+ /u, ''))).toEqual(['블랙핑크 정기 운동 1시간 30분', '블랙핑크 훈련 1시간 30분', '블랙핑크 목동 저녁 1시간 30분', '블랙핑크 경기 vs 트리걸스 3:1 1시간']);
+  expect(rows.filter((row) => !row.doubtful).map((row) => row.line.replace(/^\S+ /u, ''))).toEqual(['블랙핑크 정기 운동 1시간 30분', '블랙핑크 훈련 1시간 30분', '블랙핑크 목동 저녁 1시간 30분', '블랙핑크 경기 vs 트리걸스 3:1 1시간']);
 });
 
 test(`하키 일정 ${POS.length}개는 모두 가져온다`, () => {

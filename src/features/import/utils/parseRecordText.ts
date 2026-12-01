@@ -28,10 +28,30 @@ export { SCORE_NUMBER, spaceOut } from './hockeyWords';
 
 export const IMPORT_MAX_LINES = 3000;
 
+/** 줄 끝에 붙은 '[확인]': 캘린더에서 하키인지 애매해 사람이 골라야 하는 일정 */
+export const DOUBT_MARK = '[확인]';
+
 export type ImportRow =
-  | { status: 'ready'; line: number; text: string; input: RecordInput; team: Team; note: string | null }
-  | { status: 'skipped'; line: number; text: string; reason: string; /** 이미 있는 기록과 겹쳐 건너뛴 줄이 읽힌 내용 */ input?: RecordInput; team?: Team }
-  | { status: 'error'; line: number; text: string; reason: string };
+  | { status: 'ready'; line: number; text: string; input: RecordInput; team: Team; note: string | null; doubtful?: boolean }
+  | {
+      status: 'skipped';
+      line: number;
+      text: string;
+      reason: string;
+      /** 이미 있는 기록과 겹쳐 건너뛴 줄이 읽힌 내용 */
+      input?: RecordInput;
+      team?: Team;
+      doubtful?: boolean;
+    }
+  | {
+      status: 'error';
+      line: number;
+      text: string;
+      reason: string;
+      doubtful?: boolean;
+      /** 날짜는 읽었는데 팀·하키 여부를 몰라 못 넣은 줄: 사람이 훈련·경기로 고르면 넣을 수 있다 */
+      review?: { date: LocalDateKey; title: string };
+    };
 
 export interface ImportParseResult {
   rows: ImportRow[];
@@ -337,7 +357,10 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
 
   const lines = text.normalize('NFC').split(/\r\n?|\n/u);
   for (let index = 0; index < lines.length; index += 1) {
-    const raw = (lines[index] ?? '').replace(/\u00a0/gu, ' ').trim();
+    const original = (lines[index] ?? '').replace(/\u00a0/gu, ' ').trim();
+    if (!original) continue;
+    const doubtful = original.includes(DOUBT_MARK);
+    const raw = original.split(DOUBT_MARK).join(' ').replace(/\s+/gu, ' ').trim();
     if (!raw) continue;
     if (counted >= IMPORT_MAX_LINES) {
       truncated = true;
@@ -345,7 +368,7 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
     }
     counted += 1;
     const line = index + 1;
-    const error = (reason: string) => rows.push({ status: 'error', line, text: raw, reason });
+    const error = (reason: string, review?: { date: LocalDateKey; title: string }) => rows.push({ status: 'error', line, text: raw, reason, doubtful, ...(review ? { review } : {}) });
     // 글머리표·번호 목록 정리 ("- ", "• ", "1) ")
     const body = raw.replace(/^(?:[-•·*▪◦–—]+\s*|\(?\d{1,4}[.)]\s+(?=\d))/u, '');
 
@@ -367,7 +390,7 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
     let memoPrefix = '';
     // 등록한 팀이 없는 줄은 하키와 상관없는 말(대회·예배·회식·직관…)이 있으면 받지 않는다
     if (!found && excludedTitle(rest)) {
-      error('하키 일정이 아니에요');
+      error('하키 일정이 아니에요', { date: date.key, title: clean(readMinutes(cut(body, date.start, date.end)).rest) });
       continue;
     }
     if (!found) {
@@ -388,7 +411,7 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
     const fallback = !found && options.fallbackTeam !== null && (CALENDAR_HOCKEY.test(rest) || genericOnly(withoutNames(rest, knownOpponents))) ? pickFallback() : null;
     if (!found && !fallback) {
       const word = firstWord(rest);
-      error(word && !HOCKEY_WORD.test(word) ? `등록된 팀이 아니에요 · ${word}` : '팀 이름이 없어요');
+      error(word && !HOCKEY_WORD.test(word) ? `등록된 팀이 아니에요 · ${word}` : '팀 이름이 없어요', { date: date.key, title: clean(readMinutes(cut(body, date.start, date.end)).rest) });
       continue;
     }
     const team = found?.team ?? (fallback as Team);
@@ -518,17 +541,18 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
 
     const key = `${input.date}|${input.teamId}|${input.kind}`;
     if (existingKeys.has(key)) {
-      rows.push({ status: 'skipped', line, text: raw, reason: '이미 달력에 있어요', input, team });
+      rows.push({ status: 'skipped', line, text: raw, reason: '이미 달력에 있어요', input, team, doubtful });
       continue;
     }
     if (pastedKeys.has(key)) {
-      rows.push({ status: 'skipped', line, text: raw, reason: '위에 같은 날·같은 팀 기록이 있어요' });
+      rows.push({ status: 'skipped', line, text: raw, reason: '위에 같은 날·같은 팀 기록이 있어요', input, team, doubtful });
       continue;
     }
-    pastedKeys.add(key);
+    // 애매한 일정은 다른 줄을 막지 않는다 (사람이 고르기 전까지는 넣지 않을 수도 있으니)
+    if (!doubtful) pastedKeys.add(key);
     inputs.push(input);
     if (fallback) fallbackCount += 1;
-    rows.push({ status: 'ready', line, text: raw, input, team, note: notes.length > 0 ? notes.join(' · ') : null });
+    rows.push({ status: 'ready', line, text: raw, input, team, note: notes.length > 0 ? notes.join(' · ') : null, doubtful });
   }
 
   return {

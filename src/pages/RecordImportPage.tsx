@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Button } from '../components/ui/Button';
 import { Icon } from '../components/ui/Icon';
@@ -8,6 +8,7 @@ import { useToast } from '../components/ui/Toast';
 import { ImportPreview } from '../features/import/components/ImportPreview';
 import { calendarToLines, convertPastedCalendar, readCalendarFiles, type CalendarLinesResult } from '../features/import/utils/calendarImport';
 import { parseRecordText } from '../features/import/utils/parseRecordText';
+import { decideImport, type ImportChoice } from '../features/import/utils/importDecisions';
 import { readImportDraft, writeImportDraft } from '../features/import/utils/importDraft';
 import { isUndecidedTeamName, UNDECIDED_TEAM_NAME } from '../domain/teamGuess';
 import '../features/import/import.css';
@@ -35,9 +36,12 @@ export function RecordImportPage() {
   const deferredText = useDeferredValue(text);
 
   const noteFor = (lines: CalendarLinesResult) =>
-    lines.picked === 0
+    lines.picked + lines.doubtful === 0
       ? ({ tone: 'error', text: '하키 일정을 찾지 못했어요. 일정 제목에 팀 이름이나 하키가 있는지 확인해 주세요.' } as const)
-      : ({ tone: 'ok', text: `하키 일정 ${lines.picked}개를 가져왔어요${lines.ignored > 0 ? ` · 다른 일정 ${lines.ignored}개는 뺐어요` : ''}` } as const);
+      : ({
+          tone: 'ok',
+          text: `하키 일정 ${lines.picked}개를 가져왔어요${lines.doubtful > 0 ? ` · 확인할 일정 ${lines.doubtful}개` : ''}${lines.ignored > 0 ? ` · 다른 일정 ${lines.ignored}개는 뺐어요` : ''}`,
+        } as const);
 
   /** 캘린더 파일(구글 .zip, 아이폰·구글 .ics) → 하키 일정만 줄로 바꿔 붙여 넣기 칸에 넣는다 (넣기 전에 미리보기로 확인·수정) */
   const loadCalendar = async (file: File) => {
@@ -45,7 +49,7 @@ export function RecordImportPage() {
       const files = await readCalendarFiles(file.name, new Uint8Array(await file.arrayBuffer()));
       const lines = calendarToLines(files, { teams: data.teams, today: todayDateKey() });
       setCalendarNote(noteFor(lines));
-      if (lines.picked === 0) return;
+      if (lines.picked + lines.doubtful === 0) return;
       setText((current) => (current.trim() ? `${current.trimEnd()}\n${lines.text}` : lines.text));
     } catch (error) {
       setCalendarNote({ tone: 'error', text: error instanceof Error ? error.message : '파일을 읽지 못했어요.' });
@@ -75,7 +79,20 @@ export function RecordImportPage() {
     [deferredText, data.teams, data.records, fallbackTeam, unknownTeams],
   );
   const newNamed = result.newTeams.filter((team) => !isUndecidedTeamName(team.name));
-  const readyCount = text === deferredText ? result.readyCount : 0;
+  // 줄마다 고른 것 (훈련·경기·삭제). 고르지 않은 줄은 앱이 읽은 대로
+  const [chosen, setChosen] = useState<ReadonlyMap<string, ImportChoice>>(() => new Map());
+  const choose = useCallback((keys: readonly string[], choice: ImportChoice) => {
+    setChosen((current) => {
+      if (keys.every((key) => current.get(key) === choice)) return current;
+      const next = new Map(current);
+      for (const key of keys) next.set(key, choice);
+      return next;
+    });
+  }, []);
+  const decided = useMemo(() => decideImport(result, chosen, data.teams, fallbackTeam), [result, chosen, data.teams, fallbackTeam]);
+  const readyCount = text === deferredText ? decided.inputs.length : 0;
+  // 팀을 모르는 줄을 훈련·경기로 고른 수 (팀 이름 없는 일정 팀으로 들어간다)
+  const unknownChosen = decided.rows.filter((row) => row.status === 'error').length;
 
   const first = data.teams[0]?.name ?? '블랙핑크';
   const second = data.teams[1]?.name ?? first;
@@ -86,8 +103,8 @@ export function RecordImportPage() {
     if (busy || readyCount === 0) return;
     setBusy(true);
     const saved = await actions.importRecords(
-      result.inputs,
-      result.newTeams.map((team) => ({ id: team.id, name: team.name, color: team.color, icon: team.icon, defaultMinutes: team.defaultMinutes })),
+      decided.inputs,
+      decided.newTeams.map((team) => ({ id: team.id, name: team.name, color: team.color, icon: team.icon, defaultMinutes: team.defaultMinutes })),
     );
     setBusy(false);
     if (!saved.ok) {
@@ -256,10 +273,10 @@ export function RecordImportPage() {
       ) : null}
 
       {/* 팀 이름 없이 '하키'만 적힌 일정은 고른 팀으로 (처음엔 팀 미정) */}
-      {deferredText.trim() && result.fallbackCount > 0 ? (
+      {deferredText.trim() && result.fallbackCount + unknownChosen > 0 ? (
         <section className="import-fallback" aria-labelledby="import-fallback-title" data-testid="import-fallback">
           <h2 className="import-fallback-title" id="import-fallback-title">
-            팀 이름 없는 하키 일정 <b>{result.fallbackCount}</b>개
+            팀 이름 없는 하키 일정 <b>{result.fallbackCount + unknownChosen}</b>개
           </h2>
           <div className="import-fallback-teams" role="radiogroup" aria-labelledby="import-fallback-title">
             <button type="button" role="radio" aria-checked={fallbackTeam === 'undecided'} className="chip" onClick={() => setFallbackId('undecided')}>
@@ -283,7 +300,7 @@ export function RecordImportPage() {
         </section>
       ) : null}
 
-      {deferredText.trim() ? <ImportPreview result={result} /> : null}
+      {deferredText.trim() ? <ImportPreview result={result} chosen={chosen} onChoose={choose} count={decided.inputs.length} /> : null}
 
       <div className="sticky-actions">
         <Button block disabled={readyCount === 0} busy={busy} onClick={importNow}>

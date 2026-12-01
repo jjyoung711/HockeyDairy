@@ -330,3 +330,87 @@
 .import-new-chips {
   margin-top: 10px;
 }
+
+/* 복원 전에 고르기: 훈련 · 경기 · 삭제 (누른 채 끌면 한 번에) */
+.import-row--review {
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+.import-row--review.is-deleted .import-main,
+.import-row--review.is-deleted .import-date {
+  opacity: 0.45;
+}
+.import-title {
+  overflow-wrap: anywhere;
+}
+.review-choices {
+  display: inline-grid;
+  grid-template-columns: repeat(3, 44px);
+  gap: 4px;
+  /* 버튼 위에서는 화면이 밀리지 않고 끌어서 고르기만 */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.review-choice {
+  min-height: 40px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--c-ink-2);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: none;
+}
+.review-choice[aria-checked='true'].review-choice--training {
+  border-color: var(--c-navy-800);
+  background: var(--c-navy-800);
+  color: #fff;
+}
+.review-choice[aria-checked='true'].review-choice--match {
+  border-color: var(--c-danger);
+  background: var(--c-danger);
+  color: #fff;
+}
+.review-choice[aria-checked='true'].review-choice--delete {
+  border-color: var(--c-ink-3);
+  background: var(--c-ink-3);
+  color: #fff;
+}
+.review-choice:focus-visible {
+  outline: 2px solid var(--c-navy-800);
+  outline-offset: 2px;
+}
+.review-tip,
+.review-hint {
+  margin-top: 4px;
+  color: var(--c-ink-3);
+  font-size: 13px;
+}
+.review-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.review-bulk {
+  display: inline-flex;
+  gap: 4px;
+}
+.review-bulk-button {
+  padding: 4px 8px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--c-ink-2);
+  font-size: 12px;
+  font-weight: 700;
+}
+.import-count-doubt {
+  color: #b26a00;
+  font-weight: 700;
+}

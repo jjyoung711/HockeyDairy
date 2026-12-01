@@ -28,7 +28,7 @@ test('이전 기록 복원: 붙여 넣으면 줄마다 읽어 미리 보여주�
   const preview = page.getByTestId('import-preview');
   await expect(page.getByTestId('import-ready-count')).toHaveText('5');
   await expect(preview).not.toContainText('못 읽은 줄');
-  await expect(preview).toContainText('건너뛸 줄 1');
+  await expect(preview).toContainText('이미 있는 기록 1');
   const newTeams = page.getByTestId('import-new-teams');
   await expect(newTeams).toContainText('처음 보는 팀 1개');
   await expect(newTeams.getByRole('radio', { name: '새 팀으로 등록' })).toHaveAttribute('aria-checked', 'true');
