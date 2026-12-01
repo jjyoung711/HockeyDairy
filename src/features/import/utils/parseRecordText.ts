@@ -32,7 +32,7 @@ export const IMPORT_MAX_LINES = 3000;
 export const DOUBT_MARK = '[확인]';
 
 export type ImportRow =
-  | { status: 'ready'; line: number; text: string; input: RecordInput; team: Team; note: string | null; doubtful?: boolean }
+  | { status: 'ready'; line: number; text: string; input: RecordInput; team: Team; note: string | null; doubtful?: boolean; /** 원래 일정 제목 (날짜·시간을 뗀 것) */ title?: string }
   | {
       status: 'skipped';
       line: number;
@@ -42,6 +42,7 @@ export type ImportRow =
       input?: RecordInput;
       team?: Team;
       doubtful?: boolean;
+      title?: string;
     }
   | {
       status: 'error';
@@ -381,6 +382,8 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
       error(date.reason);
       continue;
     }
+    // 원래 일정 제목 (날짜·시간을 뗀 것): 사람이 훈련·경기·삭제를 고를 때 보여 준다
+    const title = clean(readMinutes(cut(body, date.start, date.end)).rest);
     if (date.explicitYear) carryYear = date.year;
     // 띄어쓰기 여부와 상관없이 읽도록 붙여 쓴 말을 띄운다
     let rest = spaceOut(cut(body, date.start, date.end));
@@ -390,7 +393,7 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
     let memoPrefix = '';
     // 등록한 팀이 없는 줄은 하키와 상관없는 말(대회·예배·회식·직관…)이 있으면 받지 않는다
     if (!found && excludedTitle(rest)) {
-      error('하키 일정이 아니에요', { date: date.key, title: clean(readMinutes(cut(body, date.start, date.end)).rest) });
+      error('하키 일정이 아니에요', { date: date.key, title });
       continue;
     }
     if (!found) {
@@ -411,7 +414,7 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
     const fallback = !found && options.fallbackTeam !== null && (CALENDAR_HOCKEY.test(rest) || genericOnly(withoutNames(rest, knownOpponents))) ? pickFallback() : null;
     if (!found && !fallback) {
       const word = firstWord(rest);
-      error(word && !HOCKEY_WORD.test(word) ? `등록된 팀이 아니에요 · ${word}` : '팀 이름이 없어요', { date: date.key, title: clean(readMinutes(cut(body, date.start, date.end)).rest) });
+      error(word && !HOCKEY_WORD.test(word) ? `등록된 팀이 아니에요 · ${word}` : '팀 이름이 없어요', { date: date.key, title });
       continue;
     }
     const team = found?.team ?? (fallback as Team);
@@ -541,18 +544,18 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
 
     const key = `${input.date}|${input.teamId}|${input.kind}`;
     if (existingKeys.has(key)) {
-      rows.push({ status: 'skipped', line, text: raw, reason: '이미 달력에 있어요', input, team, doubtful });
+      rows.push({ status: 'skipped', line, text: raw, reason: '이미 달력에 있어요', input, team, doubtful, title });
       continue;
     }
     if (pastedKeys.has(key)) {
-      rows.push({ status: 'skipped', line, text: raw, reason: '위에 같은 날·같은 팀 기록이 있어요', input, team, doubtful });
+      rows.push({ status: 'skipped', line, text: raw, reason: '위에 같은 날·같은 팀 기록이 있어요', input, team, doubtful, title });
       continue;
     }
     // 애매한 일정은 다른 줄을 막지 않는다 (사람이 고르기 전까지는 넣지 않을 수도 있으니)
     if (!doubtful) pastedKeys.add(key);
     inputs.push(input);
     if (fallback) fallbackCount += 1;
-    rows.push({ status: 'ready', line, text: raw, input, team, note: notes.length > 0 ? notes.join(' · ') : null, doubtful });
+    rows.push({ status: 'ready', line, text: raw, input, team, note: notes.length > 0 ? notes.join(' · ') : null, doubtful, title });
   }
 
   return {

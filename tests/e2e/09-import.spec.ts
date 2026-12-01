@@ -107,7 +107,10 @@ test('구글 캘린더 내보내기 ZIP을 고르면 하키 일정만 줄로 바
   await expect(page.getByTestId('import-ready-count')).toHaveText('11');
   const preview = page.getByTestId('import-preview');
   await expect(preview.locator('[data-status="error"]')).toHaveCount(0);
-  await expect(preview.locator('[data-status="ready"]').filter({ hasText: '팀 이름 없는 하키 일정' })).toHaveCount(1);
+  // 팀 이름 없는 일정도 원래 제목(하키 레슨)과 들어갈 팀(고른 팀)이 같이 보인다
+  const lesson = preview.locator('[data-status="ready"]').filter({ hasText: '하키 레슨' });
+  await expect(lesson).toHaveCount(1);
+  await expect(lesson).toContainText('화이트베어스');
   await page.getByRole('button', { name: '기록 11개 넣기' }).click();
   await expectPath(page, '/calendar?month=2025-08');
   const data = await readData(page);

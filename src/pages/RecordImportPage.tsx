@@ -8,6 +8,10 @@ import { useToast } from '../components/ui/Toast';
 import { ImportPreview } from '../features/import/components/ImportPreview';
 import { calendarToLines, convertPastedCalendar, readCalendarFiles, type CalendarLinesResult } from '../features/import/utils/calendarImport';
 import { parseRecordText } from '../features/import/utils/parseRecordText';
+import { SAMPLE_COUNTS, sampleCalendarText } from '../features/import/utils/sampleCalendar';
+
+/** Claude 링크에서만: 파일 없이 가짜 일정 100개로 해 보기 */
+const SAMPLE_ENABLED = import.meta.env.VITE_SAMPLE_DATA === 'on';
 import { decideImport, type ImportChoice } from '../features/import/utils/importDecisions';
 import { readImportDraft, writeImportDraft } from '../features/import/utils/importDraft';
 import { isUndecidedTeamName, UNDECIDED_TEAM_NAME } from '../domain/teamGuess';
@@ -178,6 +182,20 @@ export function RecordImportPage() {
             if (file) void loadCalendar(file);
           }}
         />
+        {SAMPLE_ENABLED ? (
+          <button
+            type="button"
+            className="import-sample-btn"
+            data-testid="sample-calendar"
+            onClick={() => {
+              const lines = calendarToLines([{ name: '테스트 캘린더', text: sampleCalendarText() }], { teams: data.teams, today: todayDateKey() });
+              setCalendarNote(noteFor(lines));
+              setText(lines.text);
+            }}
+          >
+            테스트용 가짜 일정 {SAMPLE_COUNTS.hockey + SAMPLE_COUNTS.doubtful + SAMPLE_COUNTS.others}개로 해 보기
+          </button>
+        ) : null}
         {calendarNote ? (
           <p className={calendarNote.tone === 'error' ? 'field-error' : 'import-calendar-note'} role="status" data-testid="calendar-note">
             {calendarNote.text}
@@ -300,7 +318,7 @@ export function RecordImportPage() {
         </section>
       ) : null}
 
-      {deferredText.trim() ? <ImportPreview result={result} chosen={chosen} onChoose={choose} count={decided.inputs.length} /> : null}
+      {deferredText.trim() ? <ImportPreview result={result} fallbackName={fallbackTeam === 'undecided' ? '팀 미정' : fallbackTeam.name} chosen={chosen} onChoose={choose} count={decided.inputs.length} /> : null}
 
       <div className="sticky-actions">
         <Button block disabled={readyCount === 0} busy={busy} onClick={importNow}>

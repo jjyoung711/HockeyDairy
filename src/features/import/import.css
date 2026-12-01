@@ -414,3 +414,32 @@
   color: #b26a00;
   font-weight: 700;
 }
+
+.import-row--review .import-title {
+  color: var(--c-ink);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+.import-into {
+  color: var(--c-ink-2);
+  font-size: 13px;
+}
+.import-team-name {
+  font-weight: 700;
+}
+.import-into-text {
+  color: var(--c-ink-3);
+}
+
+.import-sample-btn {
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px dashed var(--c-line-strong);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--c-navy-800);
+  font-size: 14px;
+  font-weight: 700;
+}

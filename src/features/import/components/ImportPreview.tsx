@@ -26,6 +26,8 @@ const DRAG_START = 16;
 
 interface ReviewProps {
   result: ImportParseResult;
+  /** 팀 이름 없는 일정이 들어갈 팀 이름 (기본 팀 미정) */
+  fallbackName: string;
   chosen: ReadonlyMap<string, ImportChoice>;
   onChoose: (keys: readonly string[], choice: ImportChoice) => void;
   /** 고른 대로 넣을 기록 수 */
@@ -37,40 +39,55 @@ function dateOf(row: ImportRow): string | null {
   return row.input?.date ?? null;
 }
 
-function RowInfo({ row, choice }: { row: ImportRow; choice: ImportChoice | null }) {
+/** 사람이 고를 때 덜 중요한 안내 (팀·상대는 줄에 이미 보인다) */
+const QUIET_NOTES = new Set(['팀 이름 없는 하키 일정', '상대 팀 없음']);
+
+/** 원래 일정 제목 */
+function titleOf(row: ImportRow): string {
+  if (row.status === 'error') return row.review?.title || row.text;
+  return row.title || row.text;
+}
+
+/**
+ * 한 줄: 맨 위에 원래 일정 제목(무엇이 들어가는지), 그 아래에 어느 팀·훈련/경기·시간으로 들어가는지.
+ * ('팀 미정'으로 들어가는 줄도 원래 제목을 보고 하키인지 고를 수 있게)
+ */
+function RowInfo({ row, choice, fallbackName }: { row: ImportRow; choice: ImportChoice | null; fallbackName: string }) {
   const input = row.status === 'error' ? null : row.input;
   const team = row.status === 'error' ? undefined : row.team;
+  const title = titleOf(row);
   if (!input || !team) {
-    // 팀을 모르는 줄: 원래 글과 이유
+    // 팀을 모르는 줄: 고르면 '팀 이름 없는 일정' 팀으로 들어간다
     return (
       <span className="import-main">
-        <span className="import-line1">
-          <b className="import-team import-title">{row.status === 'error' && row.review ? row.review.title || row.text : row.text}</b>
+        <b className="import-title">{title}</b>
+        <span className="import-detail">
+          {choice === 'training' || choice === 'match' ? `${fallbackName} · ${choice === 'match' ? '경기 1시간' : '훈련 1시간 30분'}` : row.status === 'ready' ? '' : row.reason}
         </span>
-        <span className="import-reason">{row.status === 'ready' ? '' : row.reason}</span>
       </span>
     );
   }
   const shown = choice === 'training' || choice === 'match' ? convertInput(input, choice) : input;
   const details: string[] = [];
-  if (shown.kind === 'training') {
-    const skills = TRAINING_SKILLS.filter((skill) => skill.id in (input.kind === 'training' ? input.skillMinutes : {})).map((skill) => skill.label);
+  if (shown.kind === 'training' && input.kind === 'training') {
+    const skills = TRAINING_SKILLS.filter((skill) => skill.id in input.skillMinutes).map((skill) => skill.label);
     if (skills.length > 0) details.push(skills.join(' · '));
   }
-  if (shown.memo) details.push(shown.memo);
-  if (row.status === 'ready' && row.note) details.push(row.note);
+  if (row.status === 'ready' && row.note) details.push(...row.note.split(' · ').filter((note) => !QUIET_NOTES.has(note)));
   if (row.status === 'skipped') details.push(row.reason);
   const result = shown.kind === 'match' ? getMatchResultOrNull(shown.myScore, shown.opponentScore) : null;
   return (
     <span className="import-main">
-      <span className="import-line1">
-        <TeamIcon icon={team.icon} color={team.color} size={16} />
-        <b className="import-team">{team.name}</b>
+      <b className="import-title">{title}</b>
+      <span className="import-line1 import-into">
+        <TeamIcon icon={team.icon} color={team.color} size={14} />
+        <span className="import-team-name">{team.name}</span>
         {isNewTeamId(team.id) ? <span className="import-kind import-kind--new">새 팀</span> : null}
+        <span className="import-into-text">
+          {shown.kind === 'match' ? `경기${shown.opponentName ? ` vs ${shown.opponentName}` : ''}` : '훈련'} · {formatHoursMinutes(shown.totalMinutes)}
+        </span>
         {shown.kind === 'match' && result ? <span className="import-kind import-kind--match">{`${RESULT_LABEL[result]} ${shown.myScore}:${shown.opponentScore}`}</span> : null}
-        <span className="import-minutes">{formatHoursMinutes(shown.totalMinutes)}</span>
       </span>
-      {shown.kind === 'match' ? <span className="import-detail">vs {shown.opponentName}</span> : null}
       {details.length > 0 ? <span className="import-detail">{details.join(' · ')}</span> : null}
     </span>
   );
@@ -80,7 +97,7 @@ function RowInfo({ row, choice }: { row: ImportRow; choice: ImportChoice | null 
  * 복원 전에 줄마다 훈련·경기·삭제를 고르는 목록.
  * 버튼을 누른 채 위아래로 끌면 지나가는 줄이 모두 같은 것으로 골라진다 (훈련 훈련 훈련 → 한 번에).
  */
-export function ImportPreview({ result, chosen, onChoose, count }: ReviewProps) {
+export function ImportPreview({ result, fallbackName, chosen, onChoose, count }: ReviewProps) {
   const choosable = result.rows.filter(isChoosable);
   const doubt = choosable.filter((row) => row.status !== 'skipped' && !(row.status === 'ready' && !row.doubtful));
   const ready = choosable.filter((row) => row.status === 'ready' && !row.doubtful);
@@ -187,7 +204,7 @@ export function ImportPreview({ result, chosen, onChoose, count }: ReviewProps) 
           {showYear && date ? <span className="import-year">{date.slice(0, 4)}</span> : null}
           {date ? formatDateShort(date) : row.line}
         </span>
-        <RowInfo row={row} choice={choice} />
+        <RowInfo row={row} choice={choice} fallbackName={fallbackName} />
         <span className="review-choices" role="radiogroup" aria-label={`${date ? formatDateShort(date) : ''} 넣기`}>
           {CHOICES.map((option) => (
             <button
