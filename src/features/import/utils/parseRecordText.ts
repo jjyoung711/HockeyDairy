@@ -195,10 +195,11 @@ function findTeam(text: string, teams: readonly { team: Team; pattern: RegExp }[
 const HOURS = new RegExp(`(^|[${SEP}])(\\d{1,2}(?:\\.\\d+)?)\\s*시간(?:\\s*(\\d{1,2})\\s*분)?(?=$|[${SEP}])`, 'u');
 const MINUTES = new RegExp(`(^|[${SEP}])(\\d{1,4})\\s*분(?=$|[${SEP}])`, 'u');
 /**
- * 점수: 3:0, 2:10, 3대2. 0으로 시작하는 두 자리(00·08·09)는 점수가 아니라 시각이라 점수로 보지 않는다 (9:00, 09:30).
+ * 점수: 3:0, 2:10, 3대2. 한 팀 점수는 0~15점 (우리 하키에서 15점을 넘은 적이 없다).
+ * 15보다 큰 숫자(19:30, 21:00, 7:30)나 0으로 시작하는 두 자리(9:00, 09:30)는 점수가 아니라 시각이다.
  * '1:1 레슨'·'1대1 강습'처럼 일대일을 뜻하면 점수가 아니다.
  */
-export const SCORE_NUMBER = '(?:0|[1-9]\\d{0,2})';
+export const SCORE_NUMBER = '(?:1[0-5]|[0-9])';
 const SCORE = new RegExp(`(^|[^\\d])(${SCORE_NUMBER})\\s*(?::|：|대)\\s*(${SCORE_NUMBER})(?!\\d)(?!\\s*(?:레슨|강습|코칭|수업|과외|훈련|상담|면담|피티|PT))`, 'iu');
 const MATCH_WORD = new RegExp(`(^|[${SEP}])(경기|시합|대회|친선전|친선\\s*경기|연습\\s*경기|게임|매치|match|game)(?=$|[${SEP}])`, 'iu');
 /** 경기 단계·결과 말 (상대 팀이 아니라 메모) */

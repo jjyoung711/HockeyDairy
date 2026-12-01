@@ -141,6 +141,16 @@ describe('이전 기록 붙여 넣기', () => {
     expect(parse('2026/11/3 블랙핑크 회장배').inputs[0]).toMatchObject({ kind: 'match', memo: '회장배' });
   });
 
+  it('15보다 큰 숫자는 시각이라 점수가 아니다 (점수는 0~15)', () => {
+    expect(parse('2026/11/10 블랙핑크 훈련 19:30').inputs[0]).toMatchObject({ kind: 'training', memo: '19:30' });
+    expect(parse('2026/11/10 블랙핑크 훈련 7:30').inputs[0]).toMatchObject({ kind: 'training', memo: '7:30' });
+    expect(parse('2026/11/10 블랙핑크 21:00').inputs[0]).toMatchObject({ kind: 'training' });
+    expect(parse('2026/11/10 블랙핑크 경기 21:00 트리걸스').inputs[0]).toMatchObject({ kind: 'match', opponentName: '트리걸스', myScore: null });
+    expect(parse('2026/11/10 블랙핑크 트리걸스 16:2').inputs[0]).toMatchObject({ kind: 'training' });
+    expect(parse('2026/11/10 블랙핑크 트리걸스 15:0').inputs[0]).toMatchObject({ kind: 'match', myScore: 15, opponentScore: 0 });
+    expect(parse('2026/11/10 블랙핑크 트리걸스 2:10').inputs[0]).toMatchObject({ kind: 'match', myScore: 2, opponentScore: 10 });
+  });
+
   it('0으로 시작하는 두 자리(00·08·09)와 1:1 레슨은 점수가 아니다', () => {
     expect(parse('2026/11/10 블랙핑크 훈련 9:00').inputs[0]).toMatchObject({ kind: 'training', memo: '9:00' });
     expect(parse('2026/11/10 블랙핑크 09:30').inputs[0]).toMatchObject({ kind: 'training' });
