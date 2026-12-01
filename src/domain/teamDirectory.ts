@@ -36,6 +36,19 @@ const EXTRA_ALIASES: Readonly<Record<string, readonly string[]>> = {
   '그리핀스 서울': ['그리핀스'],
 };
 
+/**
+ * 흔한 낱말·다른 뜻이 있는 팀 이름 (볼트·소울·백호·탑건·블랙핑크·버팔로윙스…).
+ * 캘린더 제목에 이 이름만 있으면 하키로 보지 않는다 (경기·훈련·점수 같은 하키 말이 같이 있어야).
+ * 지역·학교를 뗀 이름, 영어 이름도 모두 여기에 든다.
+ */
+const COMMON_WORD_TEAMS = new Set([
+  '가이즈', '갤럽스', '니케', '램스', '레드이글스', '레인저스', '레푸스', '로닌스', '마르스', '매버릭스', '바이킹스', '백호', '뱅가드', '버텍스',
+  '버팔로윙스', '볼트', '블랙핑크', '블랙머신', '소울', '슈퍼스타즈', '스킬즈', '썬더스', '아레스', '아수라', '아스트로스', '에어백', '에픽원',
+  '엘랑', '오르카', '위닝머신', '위키드', '재거스', '제니우스', '조이플스', '체커스', '커맨더스', '코메츠', '퀸즈', '크랙', '크러쉬',
+  '크레이지독', '킹콩스타', '타우루스', '탑건', '토네이도', '트라이던트', '트위즈', '티렉스', '파파이즈', '포커스', '플라이어스', '플렉스',
+  '피키스', '호네츠', '그릿츠', '캐피탈스', '팀 본', 'GTS', 'TGS', 'MGIs', 'I.I.W',
+]);
+
 export interface DirectoryTeam {
   /** 화면에 보이는 이름 (괄호 안 영어 이름은 뗀다) */
   name: string;
@@ -121,6 +134,13 @@ export function searchTeamDirectory(query: string, limit = 40): DirectoryTeam[] 
   }
   const byName = (a: DirectoryTeam, b: DirectoryTeam) => a.name.localeCompare(b.name, 'ko');
   return [...first.sort(byName), ...second.sort(byName)].slice(0, limit);
+}
+
+/** 이름만으로는 하키라고 하기 어려운 팀 이름인지 (흔한 낱말, 지역을 뗀 이름, 영어 이름) */
+export function isCommonWordTeam(name: string): boolean {
+  const key = compactKey(name);
+  if ([...COMMON_WORD_TEAMS].some((word) => compactKey(word) === key)) return true;
+  return !TEAM_DIRECTORY.some((team) => compactKey(team.name) === key);
 }
 
 /**

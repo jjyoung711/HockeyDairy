@@ -1,7 +1,7 @@
 import type { Team } from '../../../domain/types';
 import { daysInMonth, pad2, type LocalDateKey } from '../../../utils/localDate';
 import { MATCH_DEFAULT_MINUTES } from '../../../domain/recordKinds';
-import { compactKey, opponentDirectoryNames } from '../../../domain/teamDirectory';
+import { compactKey, isCommonWordTeam, opponentDirectoryNames } from '../../../domain/teamDirectory';
 import { TRAINING_SKILLS } from '../../../domain/trainingSkills';
 import { looksLikeMatch, namePattern, spaceOut } from './parseRecordText';
 import { isZip, unzip } from './unzip';
@@ -71,24 +71,91 @@ export interface CalendarLinesResult {
 }
 
 const MAX_OCCURRENCES = 4000;
-/** 다른 운동의 경기·대회는 하키로 보지 않는다 */
-const OTHER_SPORT = /축구|풋살|야구|농구|배구|테니스|골프|배드민턴|볼링|수영|탁구|마라톤|러닝|요가|필라테스|스키|보드|e스포츠|롤|lol/iu;
-/** 하키가 아닌 훈련·경기·대회 (헬스 PT, 예비군 훈련, 교회 일정…) */
-const NOT_HOCKEY = /\bPT\b|헬스|크로스핏|예비군|민방위|소방|대피|교회|예배|성경|찬양|기도|수련회|성당|미사|법회|콘서트|공연|뮤지컬|영화|전시|팬미팅/iu;
 /**
- * 캘린더에서 하키 일정으로 보는 말. 이 말이나 등록된 팀 이름이 있는 일정만 가져온다.
- * 하키·아이스하키·하키 훈련·하키 게임·한돈배, 그리고 훈련·경기·대회 (다른 운동·교회·예비군 같은 말이 같이 있으면 뺀다)
+ * 하키 일정 고르기 (캘린더 → 기록). 하키가 아닌 것을 하키로 넣지 않는 쪽을 먼저 지킨다.
+ *
+ * 1. 빼는 말이 있으면 무조건 뺀다: 다른 운동·다른 하키(필드·롤러·에어), 교회, 보러 가기(직관·중계),
+ *    사기·돈(구매·회비), 친목(회식·송년회), 공연·영화 등.
+ * 2. 하키·아이스하키·hockey·한돈배가 있으면 하키.
+ * 3. 내가 등록한 팀 이름이 있으면, 하키 말(훈련·경기·점수…)이 있거나 나머지가 전부 하키에서 쓰는 말(링크 이름·시간·훈련 항목…)일 때만.
+ * 4. 다른 하키팀 이름(목록): 트리걸스처럼 하키팀 이름이 분명하면 이름만 있어도, 볼트·소울·백호·블랙핑크처럼
+ *    흔한 낱말이면 하키 말이 같이 있거나 팀 이름이 둘일 때만.
+ * 5. 훈련·경기·대회는 제목이 거의 그 말뿐일 때만 ('훈련', '경기 3:2', '대회 결승', '훈련 목동').
  */
+const OTHER_SPORT = /축구|풋살|야구|농구|배구|테니스|골프|배드민턴|볼링|수영|탁구|마라톤|러닝|요가|필라테스|스키|보드|e스포츠|롤|lol|쇼트트랙|피겨|컬링|클라이밍|등산|자전거|복싱|주짓수|태권도|유도|검도|필드\s*하키|롤러\s*하키|인라인\s*하키|에어\s*하키|플로어\s*볼|(?:air|field|roller|ball|floor)\s*hockey/iu;
+const NOT_HOCKEY = new RegExp(
+  [
+    // 교회·종교
+    '예배|교회|성경|찬양|기도|수련회|성당|미사|법회|구역\\s*모임|큐티',
+    // 다른 훈련
+    '\\bPT\\b|헬스|크로스핏|예비군|민방위|소방|대피|훈련소|훈련병|입소|면회',
+    // 보러 가기
+    '직관|관람|중계|시청|응원|보러|보기|티켓|예매|NHL|KHL|AHL',
+    // 사기·돈·물건
+    '구매|쇼핑|주문|사러|사기|배송|택배|반품|환불|수리|연마|갈기|정산|입금|송금|회비|레슨비|등록비|결제|굿즈|중고|당근|장비|용품',
+    // 신청·공지 같은 일
+    '신청|등록|모집|공지|마감|투표|접수|단톡|유튜브|영상|픽업|데려다|라이드',
+    // 친목
+    '회식|뒤풀이|모임|총회|송년회|신년회|생일|파티|결혼|돌잔치|MT|엠티|여행|미팅|만남|데이트|약속|소개팅',
+    // 공연·방송
+    '콘서트|공연|뮤지컬|영화|전시|팬미팅|컴백|월드\\s*투어|신곡|앨범|다큐|드라마|시즌\\s*\\d|에어쇼|토크쇼',
+    // 그 밖
+    '미용실|병원|치과|약국|경보|점검|인터뷰|면접|시험|과제|출장|회의|초콜릿|전단지|안경|학원|공룡',
+  ].join('|'),
+  'iu',
+);
 const CALENDAR_HOCKEY = /하키|hockey|한돈배/iu;
-/**
- * 훈련·경기·대회는 제목이 거의 그 말뿐일 때만 하키로 본다 ('훈련', '경기 3:2', '대회 결승').
- * '가족사랑 걷기대회', '노래 경기', '체육대회'처럼 다른 말이 붙으면 하키가 아니다.
- */
-const GENERIC_WORD = /^(?:훈련|경기|대회)$/u;
-const GENERIC_OK = /^(?:훈련|경기|대회|시합|vs\.?|친선|정기|연습|예선|본선|결승|준결승|\d+강|\d+차전|\d+경기|첫승|오전|오후|아침|저녁|밤|[\d:：~\-.]+|\d+(?:시|시간|분)|\d+시\d+분)$/iu;
-function genericOnly(title: string): boolean {
-  const words = title.split(/[\s,·()[\]/|]+/u).filter(Boolean);
-  return words.some((word) => GENERIC_WORD.test(word)) && words.every((word) => GENERIC_OK.test(word));
+/** 하키라는 걸 보여 주는 말 (팀 이름과 같이 있을 때) */
+const CUE_WORD = /^(?:훈련|경기|대회|시합|연습|연습경기|친선|친선전|친선경기|자체전|청백전|미니게임|레슨|개인레슨|강습|예선|본선|결승|준결승|\d+강|\d+차전|원정|원정경기|홈경기|리그|토너먼트|정기전|정기훈련|스크리미지|드릴|vs\.?)$/iu;
+/** 하키에서 같이 적는 말 (링크·시간·때) */
+const ALLOWED_WORD = new RegExp(
+  `^(?:${[
+    '팀|운동|링크|아이스링크|빙상장|빙상|아이스|정기|번개|첫째|둘째|셋째|넷째|매주|격주|새벽|아침|오전|낮|오후|저녁|밤|심야|주말|평일|첫|첫승|승|패|무|홈|어웨이|원정',
+    '목동|태릉|잠실|롯데|롯데월드|탄천|의정부|과천|광명|분당|인천|선학|일산|고양|어울림|송도|동탄|수원|안양|성남|평촌|하남|구리|김포|용인|화성|오산|파주',
+    '강릉|대구|부산|광주|대전|세종|창원|전주|청주|천안|아산|제주|김해|춘천|원주|고려대|연세대|광운대|한양대|서울대|성균관대',
+    // 시간·날짜·점수
+    '[\\d:：~\\-.]+|\\d+(?:시|시간|분|부|회|차|번째)|\\d+시\\d+분|오전\\d+시|오후\\d+시|[월화수목금토일](?:요일)?|[월화수목금토일]요',
+  ].join('|')})$`,
+  'iu',
+);
+/** 훈련 항목 이름 ('퍽 핸들링'·'퍽핸들링' 모두) */
+const SKILL_TEXT = new RegExp(
+  TRAINING_SKILLS.filter((skill) => skill.id !== 'other')
+    .map((skill) => [...skill.label.replace(/\s+/gu, '')].join('\\s*'))
+    .join('|'),
+  'gu',
+);
+/** 하키에서만 쓰는 훈련 항목 (팀 이름 옆에 있으면 하키): '퀸즈 퍽 핸들링' */
+const HOCKEY_SKILL = /퍽\s*핸들링|슈팅|골리|페이스\s*오프|보드\s*플레이|포지셔닝|백\s*스케이팅|(?:인|아웃)사이드\s*엣지|모학/u;
+/** 하키 말만 있는 제목이 되게 하는 말 ('훈련', '경기 3:2') */
+const GENERIC_TRIGGER = /^(?:훈련|경기|대회|시합|연습경기|친선전|친선경기|자체전|청백전|정기전|정기훈련)$/u;
+
+/** 시각(19:00·21:30)이 아닌 점수 (3:0, 2:10) */
+function hasScore(text: string): boolean {
+  for (const match of text.matchAll(/(?<![\d:])(\d{1,2})\s*(?::|：|대)\s*(\d{1,2})(?![\d:])/gu)) {
+    const left = Number(match[1]);
+    const right = match[2] ?? '';
+    const looksLikeClock = right.length === 2 && ['00', '10', '15', '20', '30', '40', '45', '50'].includes(right) && left >= 5 && left <= 23;
+    if (!looksLikeClock && left <= 30 && Number(right) <= 30) return true;
+  }
+  return false;
+}
+
+function wordsOf(text: string): string[] {
+  return text.split(/[\s,·()[\]/|!?~]+/u).filter(Boolean);
+}
+
+function isAllowedWord(word: string): boolean {
+  return CUE_WORD.test(word) || ALLOWED_WORD.test(word);
+}
+
+/** 하키와 상관없는 일정인지 (어디서 왔든 무조건 뺀다) */
+/** 가족의 하키 (아들 하키 훈련 등): 내 기록이 아니다 */
+const FAMILY_WORD = /^(?:아들|딸|아이|애들|조카|동생|남편|아내|와이프|애기|아기)(?:이|의|네|랑|과|와|이랑)?$/u;
+
+export function excludedTitle(rawTitle: string): boolean {
+  const title = spaceOut(rawTitle);
+  return OTHER_SPORT.test(title) || NOT_HOCKEY.test(title) || wordsOf(title).some((word) => FAMILY_WORD.test(word));
 }
 
 /** 훈련으로 보는 말: 훈련·연습·레슨·강습과 훈련 항목 이름 ('퀸즈 스케이팅'은 경기가 아니다) */
@@ -97,7 +164,6 @@ const TRAINING_WORD = new RegExp(
   'u',
 );
 const SCORE_TEXT = /(^|[^\d])(\d{1,3}\s*(?::|：|대)\s*\d{1,3})(?!\d)/u;
-const ALL_DIRECTORY = opponentDirectoryNames([]);
 
 interface NameHit {
   text: string;
@@ -125,13 +191,27 @@ function directoryHits(text: string, names: readonly string[]): NameHit[] {
   return hits.sort((a, b) => a.start - b.start);
 }
 
-/** 일정 제목이 하키 일정인지 (내 팀 이름, 하키팀 목록 이름, 정해 둔 말). 띄어쓰기는 상관없다. */
+/** 일정 제목이 하키 일정인지. 띄어쓰기는 상관없다. (규칙은 위 설명) */
 export function isHockeyTitle(rawTitle: string, teams: readonly Pick<Team, 'name'>[]): boolean {
-  const title = spaceOut(rawTitle);
-  if (teams.some((team) => namePattern(team.name, '(?:\\s*팀)?').test(title))) return true;
+  const title = spaceOut(rawTitle).trim();
+  if (!title || excludedTitle(title)) return false;
   if (CALENDAR_HOCKEY.test(title)) return true;
-  if (OTHER_SPORT.test(title) || NOT_HOCKEY.test(title)) return false;
-  return genericOnly(rawTitle.trim()) || directoryHits(title, ALL_DIRECTORY).length > 0;
+
+  // 팀 이름을 떼고 남은 낱말로 판단한다
+  const own = teams.map((team) => findName(title, team.name, '(?:\\s*팀)?')).filter((hit): hit is NameHit => hit !== null);
+  const others = directoryHits(title, opponentDirectoryNames(teams.map((team) => team.name))).filter((hit) => !own.some((mine) => hit.start < mine.end && mine.start < hit.end));
+  let rest = title;
+  for (const hit of [...own, ...others].sort((a, b) => b.start - a.start)) rest = `${rest.slice(0, hit.start)} ${rest.slice(hit.end)}`;
+  // 훈련 항목 이름도 하키에서 쓰는 말
+  const words = wordsOf(rest.replace(SKILL_TEXT, ' '));
+  const cue = words.some((word) => CUE_WORD.test(word)) || HOCKEY_SKILL.test(rest) || hasScore(title) || /(^|[\s(])vs\.?(?=\s|$)/iu.test(title);
+  const allAllowed = words.every(isAllowedWord);
+
+  // '블랙핑크 게임'처럼 내 팀 이름 옆의 '게임'은 하키 경기
+  if (own.length > 0) return cue || allAllowed || words.includes('게임');
+  if (others.length >= 2) return allAllowed || cue;
+  if (others.length === 1) return cue || (allAllowed && !isCommonWordTeam((others[0] as NameHit).text));
+  return words.some((word) => GENERIC_TRIGGER.test(word)) && allAllowed;
 }
 
 /**
@@ -432,7 +512,8 @@ export function calendarToLines(files: readonly CalendarFile[], options: { teams
       const summary = spaceOut(event.summary);
       const ownTeam = findTeam(summary);
       // 팀 이름이 없으면 하키·아이스하키·한돈배·훈련·경기·대회가 있는 일정만 (교회 예배·헬스 PT 같은 건 뺀다)
-      const hockey = ownTeam !== null || calendarTeam !== null || isHockeyTitle(summary, []);
+      // 팀 이름으로 만든 캘린더(예: '블랙핑크' 캘린더)의 일정은 제목 앞에 그 팀 이름이 있는 것처럼 본다
+      const hockey = isHockeyTitle(summary, options.teams) || (calendarTeam !== null && isHockeyTitle(`${calendarTeam.name} ${summary}`, options.teams));
       if (!hockey) {
         ignored += 1;
         continue;

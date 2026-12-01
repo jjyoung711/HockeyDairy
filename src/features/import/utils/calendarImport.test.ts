@@ -53,7 +53,6 @@ describe('구글 캘린더 내보내기 파일', () => {
     const ics = ['BEGIN:VCALENDAR', ...titles.flatMap((title, index) => ['BEGIN:VEVENT', `UID:e${index}`, `DTSTART;VALUE=DATE:2025${String(Math.floor(index / 20) + 1).padStart(2, '0')}${String((index % 20) + 10)}`, `SUMMARY:${title}`, 'END:VEVENT']), 'END:VCALENDAR'].join('\n');
     const result = calendarToLines([{ name: 'a.ics', text: ics }], { teams, today });
     expect(result.rows.map((row) => row.line.replace(/^\S+ /u, ''))).toEqual([
-      '블랙핑크 예배 후 모임 1시간 30분',
       '하키 게임 1시간',
       '하키 훈련 1시간 30분',
       '훈련 1시간 30분',
@@ -92,7 +91,7 @@ describe('구글 캘린더 내보내기 파일', () => {
     expect(parsed.inputs[1]).toMatchObject({ myScore: 2, opponentScore: 1 });
   });
 
-  it('등록된 팀 이름이나 하키·아이스하키가 있는 일정만 고른다 (경기·대회·○○배는 넣고, 축구 경기·야구 대회·PT 훈련·장보기는 뺀다)', async () => {
+  it('등록된 팀 이름이나 하키·아이스하키가 있는 일정만 고른다 (경기·한돈배는 넣고, 축구 경기·야구 대회·PT 훈련·장보기·팀 저녁 모임은 뺀다)', async () => {
     const ics = [
       'BEGIN:VCALENDAR',
       ...[
@@ -109,12 +108,11 @@ describe('구글 캘린더 내보내기 파일', () => {
       'END:VCALENDAR',
     ].join('\r\n');
     const result = calendarToLines(await readCalendarFiles('basic.ics', new TextEncoder().encode(ics)), { teams, today });
-    expect(result.text.split('\n')).toEqual(['2025/1/10 아이스하키 1시간 30분', '2025/1/14 블랙핑크 저녁 모임 1시간 30분', '2025/1/15 Hockey night 1시간 30분', '2025/1/16 한돈배 1시간', '2025/1/17 경기 1시간']);
-    expect(result.ignored).toBe(4);
+    expect(result.text.split('\n')).toEqual(['2025/1/10 아이스하키 1시간 30분', '2025/1/15 Hockey night 1시간 30분', '2025/1/16 한돈배 1시간', '2025/1/17 경기 1시간']);
+    expect(result.ignored).toBe(5);
     const parsed = parseRecordText(result.text, { teams, existing: [], today, fallbackTeam: teams[0] ?? null });
     expect(parsed.inputs.map((input) => [input.date, input.teamId, input.memo])).toEqual([
       ['2025-01-10', 'bp', ''],
-      ['2025-01-14', 'bp', '저녁 모임'],
       ['2025-01-15', 'bp', 'night'],
       ['2025-01-16', 'bp', '한돈배'],
       ['2025-01-17', 'bp', ''],
