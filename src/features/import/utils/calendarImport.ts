@@ -3,7 +3,7 @@ import { daysInMonth, pad2, type LocalDateKey } from '../../../utils/localDate';
 import { MATCH_DEFAULT_MINUTES } from '../../../domain/recordKinds';
 import { compactKey, isCommonWordTeam, opponentDirectoryNames } from '../../../domain/teamDirectory';
 import { TRAINING_SKILLS } from '../../../domain/trainingSkills';
-import { looksLikeMatch, namePattern, spaceOut } from './parseRecordText';
+import { looksLikeMatch, namePattern, SCORE_NUMBER, spaceOut } from './parseRecordText';
 import { isZip, unzip } from './unzip';
 
 /**
@@ -131,8 +131,10 @@ const HOCKEY_SKILL = /퍽\s*핸들링|슈팅|골리|페이스\s*오프|보드\s*
 const GENERIC_TRIGGER = /^(?:훈련|경기|대회|시합|연습경기|친선전|친선경기|자체전|청백전|정기전|정기훈련)$/u;
 
 /** 시각(19:00·21:30)이 아닌 점수 (3:0, 2:10) */
+const SCORE_ANY = new RegExp(`(?<![\\d:])(${SCORE_NUMBER})\\s*(?::|：|대)\\s*(${SCORE_NUMBER})(?![\\d:])(?!\\s*(?:레슨|강습|코칭|수업|과외|훈련|상담|면담|피티|PT))`, 'giu');
 function hasScore(text: string): boolean {
-  for (const match of text.matchAll(/(?<![\d:])(\d{1,2})\s*(?::|：|대)\s*(\d{1,2})(?![\d:])/gu)) {
+  // 0으로 시작하는 두 자리(9:00·09:30)는 시각이라 점수가 아니다. 19:30처럼 시각으로 흔한 모양도 하키를 가리는 데는 쓰지 않는다
+  for (const match of text.matchAll(SCORE_ANY)) {
     const left = Number(match[1]);
     const right = match[2] ?? '';
     const looksLikeClock = right.length === 2 && ['00', '10', '15', '20', '30', '40', '45', '50'].includes(right) && left >= 5 && left <= 23;
@@ -163,7 +165,7 @@ const TRAINING_WORD = new RegExp(
   ['훈련', '연습', '레슨', '강습', ...TRAINING_SKILLS.filter((skill) => skill.id !== 'other').map((skill) => skill.label)].map((word) => [...word.replace(/\s+/gu, '')].join('\\s*')).join('|'),
   'u',
 );
-const SCORE_TEXT = /(^|[^\d])(\d{1,3}\s*(?::|：|대)\s*\d{1,3})(?!\d)/u;
+const SCORE_TEXT = new RegExp(`(^|[^\\d])(${SCORE_NUMBER}\\s*(?::|：|대)\\s*${SCORE_NUMBER})(?!\\d)`, 'u');
 
 interface NameHit {
   text: string;
@@ -204,13 +206,16 @@ export function isHockeyTitle(rawTitle: string, teams: readonly Pick<Team, 'name
   for (const hit of [...own, ...others].sort((a, b) => b.start - a.start)) rest = `${rest.slice(0, hit.start)} ${rest.slice(hit.end)}`;
   // 훈련 항목 이름도 하키에서 쓰는 말
   const words = wordsOf(rest.replace(SKILL_TEXT, ' '));
-  const cue = words.some((word) => CUE_WORD.test(word)) || HOCKEY_SKILL.test(rest) || hasScore(title) || /(^|[\s(])vs\.?(?=\s|$)/iu.test(title);
+  // 숫자:숫자만으로는 하키라고 하지 않는다: 점수는 팀 이름이 분명할 때만 하키 말로 친다
+  const wordCue = words.some((word) => CUE_WORD.test(word)) || HOCKEY_SKILL.test(rest) || /(^|[\s(])vs\.?(?=\s|$)/iu.test(title);
+  const cue = wordCue || hasScore(title);
   const allAllowed = words.every(isAllowedWord);
 
   // '블랙핑크 게임'처럼 내 팀 이름 옆의 '게임'은 하키 경기
   if (own.length > 0) return cue || allAllowed || words.includes('게임');
   if (others.length >= 2) return allAllowed || cue;
-  if (others.length === 1) return cue || (allAllowed && !isCommonWordTeam((others[0] as NameHit).text));
+  // 볼트·소울처럼 흔한 낱말 팀 이름은 점수만 있어도 안 되고 경기·훈련·vs 같은 말이 있어야 한다
+  if (others.length === 1) return isCommonWordTeam((others[0] as NameHit).text) ? wordCue : cue || allAllowed;
   return words.some((word) => GENERIC_TRIGGER.test(word)) && allAllowed;
 }
 
