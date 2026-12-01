@@ -603,6 +603,14 @@ input[type='date']::-webkit-date-and-time-value {
 .menu-chevron {
   color: var(--c-ink-4);
 }
+.menu-item--danger,
+.menu-item--danger .menu-chevron {
+  color: var(--c-danger);
+}
+.menu-item--danger .menu-icon {
+  background: var(--c-danger-bg);
+  color: var(--c-danger);
+}
 
 /* ---------- 빈 상태 ---------- */
 .empty {
