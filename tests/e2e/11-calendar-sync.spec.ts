@@ -49,7 +49,7 @@ test('캘린더 연결: 주소를 넣으면 지난 하키 일정을 찾아 주�
 
   // 지난 일정은 복원 화면에서 확인하고 넣는다
   await expectPath(page, '/settings/import');
-  await expect(page.locator('#import-text')).toHaveValue('2025/9/1 블랙핑크 훈련 1시간 30분\n2025/9/3 아이스하키 1시간 30분');
+  await expect(page.locator('#import-text')).toHaveValue('2025/9/1 블랙핑크 훈련\n2025/9/3 아이스하키 90분');
   await page.getByRole('button', { name: '기록 1개 넣기' }).click();
   await expect(page.getByText('기록 1개를 넣었어요 · 새 팀 1개')).toBeVisible();
 
@@ -135,4 +135,49 @@ test('예전에 잘못 들어온 교회 예배 기록은 캘린더 연결 화면
   await expect(stale).toHaveCount(0);
   const data = await readData(page);
   expect(data.records.map((record) => record.date)).toEqual(['2025-11-08']);
+});
+
+test('빠진 일정: 자동으로 넣지 않은 하키 의심 일정을 날짜·제목·이유와 같이 보여 주고, 팀을 골라 넣거나 뺀다', async ({ page }) => {
+  await seed(page, appData([]));
+  await page.evaluate(() =>
+    localStorage.setItem('hockey-journal:calendar-feed', JSON.stringify({ url: 'https://calendar.google.com/calendar/ical/a/private-b/basic.ics', seen: [], events: {}, lastSync: null, lastAttempt: null, lastError: null })),
+  );
+  await serveCalendar(page, () =>
+    ics([
+      ['20251103', '블랙핑크 훈련'],
+      ['20251104', '블핑 지은이랑'],
+      ['20251105', '하키 회식'],
+      ['20251106', '한인체육대회'],
+    ]),
+  );
+  await page.goto('/settings/calendar');
+  await page.getByRole('button', { name: '지금 확인' }).click();
+  await expect(page.getByText('캘린더에서 기록 1개를 가져왔어요')).toBeVisible();
+
+  const missed = page.getByTestId('sync-missed');
+  await expect(missed.getByTestId('missed-count')).toHaveText('2');
+  const rows = missed.getByTestId('missed-row');
+  await expect(rows.nth(0)).toContainText('하키 회식');
+  await expect(rows.nth(0)).toContainText('‘회식’ 때문에 뺐어요');
+  await expect(rows.nth(1)).toContainText('블핑 지은이랑');
+  await expect(rows.nth(1)).toContainText('하키인지 애매해요');
+  // 블핑 = 블랙핑크로 짐작해 골라 둔다
+  await expect(rows.nth(1).getByRole('combobox')).toHaveValue('team-a');
+
+  await rows.nth(1).getByRole('button', { name: '훈련' }).click();
+  await expect(page.getByText('블핑 지은이랑 · 훈련으로 넣었어요')).toBeVisible();
+  await rows.nth(0).getByRole('button', { name: '하키 회식 빼기' }).click();
+  await expect(missed).toHaveCount(0);
+
+  const data = await readData(page);
+  expect(data.records.map((record) => [record.date, record.teamId, record.kind, record.totalMinutes])).toEqual([
+    ['2025-11-03', 'team-a', 'training', 90],
+    ['2025-11-04', 'team-a', 'training', 90],
+  ]);
+  // 다시 확인해도 넣은 일정·뺀 일정은 다시 나오지 않는다
+  await page.getByRole('button', { name: '지금 확인' }).click();
+  await expect(page.getByText('새 하키 일정이 없어요.')).toBeVisible();
+  await expect(missed).toHaveCount(0);
+  await page.goto('/settings');
+  await expect(page.getByRole('button', { name: /캘린더 연결/ })).toContainText('연결됨');
 });

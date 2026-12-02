@@ -4,8 +4,8 @@ import { opponentDirectoryNames, searchTeamDirectory, TEAM_DIRECTORY } from './t
 const names = (query: string) => searchTeamDirectory(query).map((team) => team.name);
 
 describe('하키팀 목록', () => {
-  it('146개 팀을 담고, 괄호 속 영어 이름은 다른 이름으로 둔다', () => {
-    expect(TEAM_DIRECTORY).toHaveLength(146);
+  it('149개 팀을 담고, 괄호 속 영어 이름은 다른 이름으로 둔다', () => {
+    expect(TEAM_DIRECTORY).toHaveLength(149);
     expect(TEAM_DIRECTORY.find((team) => team.name === '그리핀스 서울')?.aliases).toEqual(['Griffins Seoul', '그리핀스']);
     expect(TEAM_DIRECTORY.find((team) => team.name === '전주 맥파이스 성인부')?.aliases).toEqual(['Magpies', '전주 맥파이스', '맥파이스']);
   });
@@ -33,5 +33,14 @@ describe('하키팀 목록', () => {
 describe('줄여 부르는 이름', () => {
   it("'블핑'으로 찾아도 블랙핑크가 나온다", () => {
     expect(searchTeamDirectory('블핑').map((team) => team.name)).toContain('블랙핑크');
+  });
+});
+
+describe('다르게 적은 이름', () => {
+  it("'로켓걸즈'로 찾아도 로켓걸스가 나오고, 새 상대 팀(세이렌·와이번즈·인천 썬더스)도 찾는다", () => {
+    expect(searchTeamDirectory('로켓걸즈').map((team) => team.name)).toContain('로켓걸스');
+    expect(searchTeamDirectory('세이').map((team) => team.name)).toContain('세이렌');
+    expect(searchTeamDirectory('와이번').map((team) => team.name)).toEqual(expect.arrayContaining(['와이번즈', '와이번즈걸즈']));
+    expect(searchTeamDirectory('인천').map((team) => team.name)).toContain('인천 썬더스');
   });
 });

@@ -16,14 +16,14 @@ describe('구글 캘린더 내보내기 파일', () => {
     expect(files).toHaveLength(2);
     const result = calendarToLines(files, { teams, today });
     expect(result.text.split('\n')).toEqual([
-      '2025/3/2 블랙핑크 훈련 1시간 30분',
-      '2025/3/9 블랙핑크 훈련 1시간 30분',
-      '2025/3/22 블랙핑크 훈련 토요일로 1시간 30분',
+      '2025/3/2 블랙핑크 훈련',
+      '2025/3/9 블랙핑크 훈련',
+      '2025/3/22 블랙핑크 훈련 토요일로',
       '2025/4/5 퀸즈 경기 vs 레드윙즈 3:2 1시간',
-      '2025/4/10 하키 레슨 1시간 30분',
-      '2025/5/1 화이트 베어스 정기 운동 1시간 30분',
+      '2025/4/10 하키 레슨 60분',
+      '2025/5/1 화이트 베어스 정기 운동',
       '2025/5/6 화이트 베어스 첫째 화요일 게임 1시간',
-      '2025/6/1 퀸즈 스케이팅 퍽 핸들링 1시간 30분',
+      '2025/6/1 퀸즈 스케이팅 퍽 핸들링',
       '2025/6/3 화이트 베어스 첫째 화요일 게임 1시간',
       '2025/7/1 화이트 베어스 첫째 화요일 게임 1시간',
       '2025/8/5 화이트 베어스 첫째 화요일 게임 1시간',
@@ -45,7 +45,7 @@ describe('구글 캘린더 내보내기 파일', () => {
     const withFallback = parseRecordText(result.text, { teams, existing: [], today, fallbackTeam: teams[1] ?? null });
     expect(withFallback.readyCount).toBe(11);
     expect(withFallback.fallbackCount).toBe(1);
-    expect(withFallback.inputs.find((input) => input.date === '2025-04-10')).toMatchObject({ teamId: 'qu', totalMinutes: 90, memo: '레슨' });
+    expect(withFallback.inputs.find((input) => input.date === '2025-04-10')).toMatchObject({ teamId: 'qu', totalMinutes: 60, memo: '레슨' });
   });
 
   it('팀 이름이 없으면 하키·아이스하키·한돈배·훈련·경기만 고르고, 대회·교회·예비군·다른 운동은 뺀다', () => {
@@ -54,14 +54,14 @@ describe('구글 캘린더 내보내기 파일', () => {
     const result = calendarToLines([{ name: 'a.ics', text: ics }], { teams, today });
     expect(result.rows.filter((row) => !row.doubtful).map((row) => row.line.replace(/^\S+ /u, ''))).toEqual([
       '하키 게임 1시간',
-      '하키 훈련 1시간 30분',
-      '훈련 1시간 30분',
+      '하키 훈련',
+      '훈련',
       '경기 vs 볼트 2:10 1시간',
-      '퀸즈 연습 1시간 30분',
+      '퀸즈 연습',
     ]);
     // 대회·훈련·경기 같은 말이 있어 애매한 일정은 '[확인]'을 붙여 사람이 고르게 한다 (예배·택배처럼 힌트가 없으면 아예 빼고)
     const doubtful = result.rows.filter((row) => row.doubtful).map((row) => row.line.replace(/^\S+ /u, ''));
-    expect(doubtful).toContain('가족사랑 걷기대회 1시간 30분 [확인]');
+    expect(doubtful).toContain('가족사랑 걷기대회 [확인]');
     expect(doubtful).toContain('노래 경기 1시간 [확인]');
     expect(doubtful.some((line) => /예배 1|택배|선배/u.test(line))).toBe(false);
     expect(result.doubtful).toBe(doubtful.length);
@@ -77,8 +77,8 @@ describe('구글 캘린더 내보내기 파일', () => {
       '블랙핑크 경기 vs 부산 블루윙스 2:1 1시간',
       '블랙핑크경기 vs 서울대캐피탈스 1시간',
       '경기 vs 그리핀스 친선 1시간',
-      '트리걸스 훈련 1시간 30분',
-      '블랙핑크훈련 1시간 30분',
+      '트리걸스 훈련',
+      '블랙핑크훈련',
       '하키 게임 1시간',
       '경기 vs 버팔로윙스 3:3 1시간',
     ]);
@@ -114,15 +114,15 @@ describe('구글 캘린더 내보내기 파일', () => {
     ].join('\r\n');
     const result = calendarToLines(await readCalendarFiles('basic.ics', new TextEncoder().encode(ics)), { teams, today });
     const hockey = result.rows.filter((row) => !row.doubtful).map((row) => row.line);
-    expect(hockey).toEqual(['2025/1/10 아이스하키 1시간 30분', '2025/1/15 Hockey night 1시간 30분', '2025/1/16 한돈배 1시간', '2025/1/17 경기 1시간']);
+    expect(hockey).toEqual(['2025/1/10 아이스하키', '2025/1/15 Hockey night', '2025/1/16 한돈배 1시간', '2025/1/17 경기 1시간']);
     // 장보기·축구 경기·야구 대회는 빼고, PT 훈련·블랙핑크 저녁 모임은 사람이 고르게
     expect(result.ignored).toBe(3);
-    expect(result.rows.filter((row) => row.doubtful).map((row) => row.line)).toEqual(['2025/1/13 PT 훈련 1시간 30분 [확인]', '2025/1/14 블랙핑크 저녁 모임 1시간 30분 [확인]']);
+    expect(result.rows.filter((row) => row.doubtful).map((row) => row.line)).toEqual(['2025/1/13 PT 훈련 [확인]', '2025/1/14 블랙핑크 저녁 모임 [확인]']);
     const parsed = parseRecordText(hockey.join('\n'), { teams, existing: [], today, fallbackTeam: teams[0] ?? null });
     expect(parsed.inputs.map((input) => [input.date, input.teamId, input.memo])).toEqual([
       ['2025-01-10', 'bp', ''],
       ['2025-01-15', 'bp', 'night'],
-      ['2025-01-16', 'bp', '한돈배'],
+      ['2025-01-16', 'qu', '한돈배'], // 한돈배는 퀸즈 경기
       ['2025-01-17', 'bp', ''],
     ]);
     expect(parsed.inputs.slice(-2).map((input) => [input.kind, input.totalMinutes, input.kind === 'match' ? input.opponentName : ''])).toEqual([
@@ -155,7 +155,7 @@ describe('구글 캘린더 내보내기 파일', () => {
       'END:VCALENDAR',
     ].join('\n');
     const converted = convertPastedCalendar(`2025/9/1 퀸즈\n${icloud}`, { teams, today });
-    expect(converted?.text).toBe('2025/9/1 퀸즈\n2025/9/7 아이스하키 1시간 30분');
+    expect(converted?.text).toBe('2025/9/1 퀸즈\n2025/9/7 아이스하키 90분');
     expect(convertPastedCalendar('2025/9/1 퀸즈', { teams, today })).toBeNull();
   });
 
@@ -181,10 +181,10 @@ describe('구글 캘린더 내보내기 파일', () => {
     expect(result.text.split('\n')).toEqual([
       '2023/3/1 퀸즈 창단 기념 경기 5:5 1시간',
       '2024/3/1 퀸즈 창단 기념 경기 5:5 1시간',
-      '2025/1/1 블랙핑크 1시간 30분',
-      '2025/1/4 블랙핑크 1시간 30분',
-      '2025/1/7 블랙핑크 1시간 30분',
-      '2025/1/10 블랙핑크 1시간 30분',
+      '2025/1/1 블랙핑크',
+      '2025/1/4 블랙핑크',
+      '2025/1/7 블랙핑크',
+      '2025/1/10 블랙핑크',
       '2025/3/1 퀸즈 창단 기념 경기 5:5 1시간',
       '2026/3/1 퀸즈 창단 기념 경기 5:5 1시간',
     ]);

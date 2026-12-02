@@ -39,8 +39,9 @@ describe('복원 전에 훈련·경기·삭제 고르기', () => {
     const { result, chosen } = setup({ 1: 'match', 2: 'training', 3: 'training', 4: 'match' });
     const decided = decideImport(result, chosen, teams, 'undecided');
     expect(decided.inputs.map((input) => [input.kind, input.totalMinutes, input.memo])).toEqual([
-      ['match', 120, ''],
-      ['training', 90, '트리걸스 3:0'],
+      // 팀 기본 시간(2시간) 훈련 → 경기 1시간, 경기 1시간 → 팀 기본 시간 훈련
+      ['match', 60, ''],
+      ['training', 120, '트리걸스 3:0'],
       ['training', 90, '가족사랑 걷기대회'],
       ['match', 60, ''],
     ]);

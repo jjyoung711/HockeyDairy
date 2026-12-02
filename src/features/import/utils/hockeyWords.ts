@@ -24,11 +24,44 @@ export function spaceOut(text: string): string {
  */
 export const SCORE_NUMBER = '(?:1[0-5]|[0-9])';
 
-export const OTHER_SPORT = /축구|풋살|야구|농구|배구|테니스|골프|배드민턴|볼링|수영|탁구|마라톤|러닝|요가|필라테스|스키|보드|e스포츠|롤|lol|쇼트트랙|피겨|컬링|클라이밍|등산|자전거|복싱|주짓수|태권도|유도|검도|필드\s*하키|롤러\s*하키|인라인\s*하키|에어\s*하키|플로어\s*볼|(?:air|field|roller|ball|floor)\s*hockey/iu;
+/**
+ * 이름만 봐도 하키인 대회·리그와 그 팀 (팀 이름·상대 팀이 제목에 없어도 하키 경기로 넣는다).
+ * team이 null이면 팀 미정. 등록하지 않은 팀이면 팀 미정으로 넣는다.
+ */
+export interface TournamentRule {
+  label: string;
+  pattern: RegExp;
+  team: string | null;
+  kind: 'match' | 'training';
+}
+export const TOURNAMENT_RULES: readonly TournamentRule[] = [
+  { label: '레이디스컵', pattern: /레이디스\s*컵/u, team: '블랙핑크', kind: 'match' },
+  { label: '동천리그', pattern: /동천\s*리그/u, team: '블랙핑크', kind: 'match' },
+  { label: '비어리그', pattern: /비어\s*리그/u, team: '퀸즈', kind: 'match' },
+  { label: '한돈배', pattern: /한돈\s*배/u, team: '퀸즈', kind: 'match' },
+  // 아이스박스(물건)와 헷갈리지 않게 대회·경기 같은 말이 붙을 때만
+  { label: '아이스박스 대회', pattern: /아이스\s*박스\s*(?:대회|경기|컵|리그|예선|본선|결승|준결승)/u, team: null, kind: 'match' },
+  { label: '목동하키', pattern: /목동\s*하키/u, team: '퀸즈', kind: 'training' },
+];
+
+/** 제목에 있는 대회·리그 (없으면 null) */
+export function tournamentOf(title: string): (TournamentRule & { start: number; end: number }) | null {
+  let best: (TournamentRule & { start: number; end: number }) | null = null;
+  for (const rule of TOURNAMENT_RULES) {
+    const match = rule.pattern.exec(title);
+    if (match && (!best || match.index < best.start)) best = { ...rule, start: match.index, end: match.index + match[0].length };
+  }
+  return best;
+}
+
+/** 하키 대회: '하키 대회'·'아이스박스 대회'·'레이디스컵 대회'의 대회는 빼는 말이 아니다 */
+const HOCKEY_CUP_BEFORE = '(?<!(?:하키|hockey|아이스\\s*박스|레이디스\\s*컵|동천\\s*리그|비어\\s*리그|한돈\\s*배)\\s*)';
+
+export const OTHER_SPORT = /축구|풋살|야구|농구|배구|테니스|골프|배드민턴|볼링|수영|탁구|마라톤|러닝|요가|필라테스|스키|보드(?!\s*(?:마카|플레이))|e스포츠|(?<![가-힣])롤(?![가-힣])|lol|쇼트트랙|피겨|컬링|클라이밍|등산|자전거|복싱|주짓수|태권도|유도|검도|필드\s*하키|롤러\s*하키|인라인\s*하키|에어\s*하키|플로어\s*볼|(?:air|field|roller|ball|floor)\s*hockey/iu;
 export const NOT_HOCKEY = new RegExp(
   [
-    // 대회 (체육대회·걷기대회·말하기대회…): 하키는 늘 '경기'·'게임'이라고 쓴다
-    '대회',
+    // 대회 (체육대회·걷기대회·말하기대회…): 하키는 늘 '경기'·'게임'이라고 쓴다. '하키 대회'·'아이스박스 대회'는 하키
+    `${HOCKEY_CUP_BEFORE}대회`,
     // 교회·종교
     '예배|교회|성경|찬양|기도|수련회|성당|미사|법회|구역\\s*모임|큐티',
     // 다른 훈련
@@ -54,11 +87,11 @@ export const CUE_WORD = /^(?:훈련|경기|시합|연습|연습경기|친선|친
 /** 하키에서 같이 적는 말 (링크·시간·때) */
 export const ALLOWED_WORD = new RegExp(
   `^(?:${[
-    '팀|운동|링크|아이스링크|빙상장|빙상|아이스|정기|번개|첫째|둘째|셋째|넷째|매주|격주|새벽|아침|오전|낮|오후|저녁|밤|심야|주말|평일|첫|첫승|승|패|무|홈|어웨이|원정',
+    '팀|운동|링크|아이스링크|빙상장|빙상|아이스|지하|정기|번개|OB|YB|OB전|YB전|OBYB|첫째|둘째|셋째|넷째|매주|격주|새벽|아침|오전|낮|오후|저녁|밤|심야|주말|평일|첫|첫승|승|패|무|홈|어웨이|원정',
     '목동|태릉|잠실|롯데|롯데월드|탄천|의정부|과천|광명|분당|인천|선학|일산|고양|어울림|송도|동탄|수원|안양|성남|평촌|하남|구리|김포|용인|화성|오산|파주',
     '강릉|대구|부산|광주|대전|세종|창원|전주|청주|천안|아산|제주|김해|춘천|원주|고려대|연세대|광운대|한양대|서울대|성균관대',
     // 시간·날짜·점수
-    '[\\d:：~\\-.]+|\\d+(?:시|시간|분|부|회|차|번째)|\\d+시\\d+분|오전\\d+시|오후\\d+시|[월화수목금토일](?:요일)?|[월화수목금토일]요',
+    '[\\d:：~\\-.]+|\\d+(?:회차|번째|시간|시|분|부|회|차)|\\d+시\\d+분|오전\\d+시|오후\\d+시|[월화수목금토일](?:요일)?|[월화수목금토일]요',
   ].join('|')})$`,
   'iu',
 );
@@ -87,6 +120,11 @@ export function hasScore(text: string): boolean {
   return false;
 }
 
+/** 괄호 안 개인 메모를 뗀다: '퀸즈 3(팬츠!!!)' → '퀸즈 3' (하키인지 볼 때만) */
+export function withoutBracketMemo(text: string): string {
+  return text.replace(/[(（[][^)）\]]*[)）\]]?/gu, ' ');
+}
+
 export function wordsOf(text: string): string[] {
   return text.split(/[\s,·()[\]/|!?~]+/u).filter(Boolean);
 }
@@ -98,6 +136,14 @@ export function isAllowedWord(word: string): boolean {
 /** 하키와 상관없는 일정인지 (어디서 왔든 무조건 뺀다) */
 /** 가족의 하키 (아들 하키 훈련 등): 내 기록이 아니다 */
 export const FAMILY_WORD = /^(?:아들|딸|아이|애들|조카|동생|남편|아내|와이프|애기|아기)(?:이|의|네|랑|과|와|이랑)?$/u;
+
+/** 일정을 뺀 까닭이 된 말 (없으면 null) */
+export function excludeReason(rawTitle: string): string | null {
+  const title = spaceOut(rawTitle);
+  const hit = OTHER_SPORT.exec(title) ?? NOT_HOCKEY.exec(title);
+  if (hit) return hit[0].trim();
+  return wordsOf(title).find((word) => FAMILY_WORD.test(word)) ?? null;
+}
 
 export function excludedTitle(rawTitle: string): boolean {
   const title = spaceOut(rawTitle);

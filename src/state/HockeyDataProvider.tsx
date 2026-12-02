@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { emptyAppData, type AppData } from '../domain/types';
 import { parseAppData } from '../domain/appDataSchema';
+import { findTeamPreset } from '../domain/teamPresets';
 import { storageService as defaultStorage, type LoadOutcome, type SaveOutcome, type StorageService } from '../services/storageService';
 import { createId } from '../utils/id';
 import * as mutations from './dataMutations';
@@ -10,6 +11,41 @@ interface ProviderState {
   status: 'loading' | 'ready';
   data: AppData;
   loadNotice: string | null;
+}
+
+/** 예전 앱 기본 시간 (블랙핑크·퀸즈 80분, 캐피탈스 120분으로 정하기 전) */
+const OLD_DEFAULT_MINUTES = 90;
+const PRESET_MINUTES_FLAG = 'hockey-journal:preset-minutes:v1';
+
+function presetMinutesDone(): boolean {
+  try {
+    return window.localStorage.getItem(PRESET_MINUTES_FLAG) === '1';
+  } catch {
+    return true;
+  }
+}
+
+function markPresetMinutesDone() {
+  try {
+    window.localStorage.setItem(PRESET_MINUTES_FLAG, '1');
+  } catch {
+    /* 저장하지 못해도 앱은 그대로 */
+  }
+}
+
+/**
+ * 한 번만: 블랙핑크·퀸즈·캐피탈스 팀 시간이 예전 기본값(1시간 30분) 그대로면 정해 둔 시간(80분·80분·120분)으로.
+ * 사용자가 바꿔 둔 시간은 그대로 둔다.
+ */
+export function withPresetMinutes(data: AppData): AppData | null {
+  let changed = false;
+  const teams = data.teams.map((team) => {
+    const minutes = findTeamPreset(team.name)?.defaultMinutes;
+    if (!minutes || team.defaultMinutes !== OLD_DEFAULT_MINUTES || minutes === team.defaultMinutes) return team;
+    changed = true;
+    return { ...team, defaultMinutes: minutes };
+  });
+  return changed ? { ...data, teams } : null;
 }
 
 function saveErrorMessage(outcome: Exclude<SaveOutcome, { ok: true }>): string {
@@ -83,6 +119,18 @@ export function HockeyDataProvider({ children, storage = defaultStorage }: { chi
     },
     [storage, commitState],
   );
+
+  // 한 번만: 정해 둔 팀 시간으로 (블랙핑크·퀸즈 80분, 캐피탈스 120분). 다른 변경과 겹치지 않게 같은 줄에 세운다
+  const presetChecked = useRef(false);
+  useEffect(() => {
+    if (state.status !== 'ready' || presetChecked.current) return;
+    presetChecked.current = true;
+    if (presetMinutesDone()) return;
+    void runMutation((data) => {
+      const next = withPresetMinutes(data);
+      return next ? { ok: true, data: next, value: undefined } : { ok: false, error: 'unchanged' };
+    }).then(() => markPresetMinutesDone());
+  }, [state.status, runMutation]);
 
   const context = useCallback(() => ({ now: new Date().toISOString(), createId }), []);
 

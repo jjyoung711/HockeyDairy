@@ -10,6 +10,7 @@ import {
   FEED_CHANGED,
   fetchFeedText,
   feedLines,
+  missedRecordInput,
   normalizeFeedUrl,
   planFeedSync,
   readFeed,
@@ -17,7 +18,11 @@ import {
   writeFeed,
   type CalendarFeed,
   type FeedSyncPlan,
+  type MissedEvent,
+  type UNDECIDED_CHOICE,
 } from '../features/import/utils/calendarFeed';
+import { MissedEventList } from '../features/import/components/MissedEventList';
+import type { TeamId } from '../domain/types';
 import { writeImportDraft } from '../features/import/utils/importDraft';
 import { useCalendarFeedSync } from '../features/import/useCalendarFeedSync';
 import '../features/import/calendar-sync.css';
@@ -85,6 +90,43 @@ export function CalendarSyncPage() {
     toast.show(result.ok ? `하키가 아닌 기록 ${result.value}개를 지웠어요` : result.error, result.ok ? undefined : { tone: 'error' });
   };
 
+  // 빠진 일정: 팀을 골라 훈련·경기로 넣거나, 목록에서 뺀다
+  const [missedBusy, setMissedBusy] = useState<string | null>(null);
+  const addMissed = async (item: MissedEvent, kind: 'training' | 'match', team: TeamId | typeof UNDECIDED_CHOICE) => {
+    setMissedBusy(item.key);
+    try {
+      const { input, newTeam } = missedRecordInput(item, kind, team, data);
+      const saved = await actions.importRecords([input], newTeam ? [{ id: newTeam.id, name: newTeam.name, color: newTeam.color, icon: newTeam.icon, defaultMinutes: newTeam.defaultMinutes }] : []);
+      if (!saved.ok) {
+        toast.show(saved.error, { tone: 'error' });
+        return;
+      }
+      const record = saved.value.records[0];
+      const latest = readFeed();
+      if (latest && record) {
+        const previous = latest.events[item.key];
+        writeFeed({
+          ...latest,
+          events: { ...latest.events, [item.key]: { line: previous?.line ?? item.title, recordId: record.id, stamp: record.updatedAt, manual: true } },
+          missed: (latest.missed ?? []).filter((other) => other.key !== item.key),
+        });
+      }
+      toast.show(`${item.title} · ${kind === 'match' ? '경기로' : '훈련으로'} 넣었어요`);
+    } finally {
+      setMissedBusy(null);
+    }
+  };
+  const dismissMissed = (item: MissedEvent) => {
+    const latest = readFeed();
+    if (!latest) return;
+    const previous = latest.events[item.key];
+    writeFeed({
+      ...latest,
+      events: { ...latest.events, [item.key]: { ...(previous ?? { line: item.title }), dismissed: true } },
+      missed: (latest.missed ?? []).filter((other) => other.key !== item.key),
+    });
+  };
+
   const connect = async () => {
     const checked = normalizeFeedUrl(address);
     if (!checked.ok) {
@@ -111,7 +153,9 @@ export function CalendarSyncPage() {
   /** 연결을 저장한다. 지금 본 지난 일정은 '본 것'으로 남겨, 앞으로는 새 일정만 저절로 들어온다. */
   const finish = (url: string, plan: FeedSyncPlan, reviewPast: boolean) => {
     const now = new Date().toISOString();
-    writeFeed({ url, seen: [], events: plan.events, lastSync: now, lastAttempt: now, lastError: null });
+    // '지난 일정은 빼고 앞으로만'이면 오늘부터의 일정만 저절로 넣고, 빠진 일정 목록에도 지난 일정은 올리지 않는다
+    // 미리 보고 넣으면 넣은 뒤 다음 확인 때 빠진 일정을 다시 센다
+    writeFeed({ url, seen: [], events: plan.events, from: reviewPast ? null : todayDateKey(), missed: [], lastSync: now, lastAttempt: now, lastError: null });
     setFound(null);
     setAddress('');
     if (reviewPast) {
@@ -191,6 +235,7 @@ export function CalendarSyncPage() {
               </Button>
             </div>
           ) : null}
+          <MissedEventList items={feed.missed ?? []} teams={data.teams} busyKey={missedBusy} onAdd={(item, kind, team) => void addMissed(item, kind, team)} onDismiss={dismissMissed} />
           <div className="sync-actions">
             <Button block icon={<Icon name="refresh" size={20} />} busy={busy === 'sync'} disabled={busy !== null} onClick={() => void checkNow()}>
               지금 확인

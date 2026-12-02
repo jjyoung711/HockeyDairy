@@ -89,7 +89,12 @@ export function SettingsPage() {
         <SettingsMenuItem
           icon="calendar"
           label="캘린더 연결"
-          value={readFeed() ? <span className="menu-value-on">연결됨</span> : undefined}
+          value={(() => {
+            const feed = readFeed();
+            if (!feed) return undefined;
+            const missed = feed.missed?.length ?? 0;
+            return missed > 0 ? <span className="menu-value-missed">빠진 일정 {missed}</span> : <span className="menu-value-on">연결됨</span>;
+          })()}
           onSelect={() => navigate(routeBuilders.calendarSync())}
         />
         <SettingsMenuItem icon="clipboard" label="이전 기록 복원" onSelect={() => navigate(routeBuilders.importRecords())} />

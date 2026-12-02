@@ -79,3 +79,136 @@
   font-size: 13px;
   list-style: none;
 }
+
+/* 빠진 일정: 자동으로 넣지 않은 하키 의심 일정 (날짜 · 제목 · 뺀 이유 · 팀 + 훈련/경기 넣기 · 빼기) */
+.sync-missed {
+  display: grid;
+  gap: 4px;
+  padding: 14px;
+  border-radius: 16px;
+  background: #fff;
+}
+.sync-missed-title {
+  color: var(--c-ink);
+  font-size: 15px;
+  font-weight: 800;
+}
+.sync-missed-title b {
+  color: #b26a00;
+}
+.missed-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.missed-row {
+  display: grid;
+  padding: 12px 0;
+}
+.missed-row + .missed-row {
+  border-top: 1px solid var(--c-line);
+}
+.missed-date {
+  color: var(--c-ink-3);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.missed-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.missed-title {
+  color: var(--c-ink);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.missed-reason {
+  color: var(--c-ink-3);
+  font-size: 13px;
+}
+.missed-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 6px;
+}
+.missed-team {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--c-fill);
+  color: var(--c-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+.missed-add {
+  flex: none;
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+.missed-add:active:not(:disabled),
+.missed-dismiss:active:not(:disabled) {
+  transform: scale(0.92);
+}
+.missed-add--training {
+  background: rgba(35, 112, 205, 0.12);
+  color: var(--c-training);
+}
+.missed-add--training.is-suggested {
+  background: var(--c-training);
+  color: #fff;
+}
+.missed-add--match {
+  background: rgba(207, 46, 46, 0.1);
+  color: var(--c-match);
+}
+.missed-add--match.is-suggested {
+  background: var(--c-match);
+  color: #fff;
+}
+.missed-add:disabled,
+.missed-dismiss:disabled {
+  opacity: 0.5;
+}
+.missed-dismiss {
+  display: grid;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--c-ink-3);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+.missed-more {
+  justify-self: center;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--c-navy-800);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.menu-value-missed {
+  color: #b26a00;
+  font-weight: 700;
+}

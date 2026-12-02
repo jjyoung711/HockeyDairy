@@ -131,6 +131,7 @@ export function TeamForm({
                       name: preset.name,
                       icon: preset.icon,
                       color: preset.color,
+                      ...(preset.defaultMinutes ? { defaultMinutes: preset.defaultMinutes } : {}),
                     })
                   }
                 >

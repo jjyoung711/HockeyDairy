@@ -5,8 +5,8 @@ import { TRAINING_SKILLS } from '../../../domain/trainingSkills';
 import { daysInMonth, isSupportedYear, pad2, type LocalDateKey } from '../../../utils/localDate';
 import { findSameName, nameKey, normalizeName } from '../../../utils/text';
 import { guessTeamInput, isUndecidedTeamName, UNDECIDED_TEAM_NAME } from '../../../domain/teamGuess';
-import { opponentDirectoryNames, shortNamesOf } from '../../../domain/teamDirectory';
-import { CALENDAR_HOCKEY, excludedTitle, genericOnly, SCORE_NUMBER, spaceOut } from './hockeyWords';
+import { canonicalTeamName, opponentDirectoryNames, shortNamesOf } from '../../../domain/teamDirectory';
+import { CALENDAR_HOCKEY, excludedTitle, genericOnly, SCORE_NUMBER, spaceOut, tournamentOf } from './hockeyWords';
 
 export { SCORE_NUMBER, spaceOut } from './hockeyWords';
 
@@ -22,7 +22,8 @@ export { SCORE_NUMBER, spaceOut } from './hockeyWords';
  * - 시간을 안 적으면 팀 기본 시간.
  * - '경기·게임·시합·vs·○○배'가 있으면 경기, 아니면 훈련. (대회는 하키 말이 아니다)
  * - 훈련 항목 이름은 체크(0분)로, 나머지 글은 메모로.
- * - 이미 달력에 있는 날·팀·종류는 건너뛴다.
+ * - 레이디스컵·동천리그(블랙핑크)·비어리그·한돈배(퀸즈)·아이스박스 대회(팀 미정)는 팀 이름이 없어도 그 팀 경기, 목동하키는 퀸즈 훈련.
+ * - 앱에 이미 있는 같은 날·팀·종류 기록과는 하나씩 짝지어 겹치는 만큼만 건너뛴다 (같은 날 두 번 운동했으면 둘 다 넣는다).
  * 오래된 브라우저를 위해 뒤쪽 확인(lookbehind) 정규식은 쓰지 않는다.
  */
 
@@ -122,7 +123,11 @@ function buildNamePattern(name: string, suffix: string): RegExp {
 
 
 function clean(value: string): string {
-  return value.replace(/\s+/gu, ' ').replace(SEP_RE, '').trim();
+  const text = value.replace(/\s+/gu, ' ').replace(SEP_RE, '').trim();
+  // 끝의 닫는 괄호까지 떼었으면 다시 붙인다 ('3(팬츠!!!)')
+  const open = (text.match(/[(（]/gu) ?? []).length;
+  const close = (text.match(/[)）]/gu) ?? []).length;
+  return open > close ? `${text})` : text;
 }
 
 /** 찾은 부분을 공백으로 바꿔 지운다 */
@@ -334,8 +339,12 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
       ...opponentDirectoryNames(options.teams.map((team) => team.name)),
     ]),
   ].filter(Boolean);
-  const existingKeys = new Set(options.existing.map((record) => `${record.date}|${record.teamId}|${record.kind}`));
-  const pastedKeys = new Set<string>();
+  // 이미 있는 기록: 같은 날·같은 팀·같은 종류마다 몇 개 있는지. 줄 하나가 기록 하나와 짝지어지면 그만큼 줄인다
+  const existingCounts = new Map<string, number>();
+  for (const record of options.existing) {
+    const key = `${record.date}|${record.teamId}|${record.kind}`;
+    existingCounts.set(key, (existingCounts.get(key) ?? 0) + 1);
+  }
   const rows: ImportRow[] = [];
   const inputs: RecordInput[] = [];
   let carryYear: number | null = null;
@@ -398,7 +407,14 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
       error('하키 일정이 아니에요', { date: date.key, title });
       continue;
     }
-    if (!found) {
+    // 대회·리그 이름(레이디스컵·비어리그…): 팀 이름이 없으면 그 대회의 팀 (등록하지 않은 팀이면 팀 이름 없는 일정처럼)
+    const cup = tournamentOf(rest);
+    let cupTeam: Team | null = null;
+    if (!found && cup) {
+      const mapped = cup.team ? (options.teams.find((team) => nameKey(team.name) === nameKey(cup.team as string)) ?? null) : null;
+      cupTeam = mapped ?? (options.fallbackTeam !== null ? pickFallback() : teamNamed(UNDECIDED_TEAM_NAME));
+    }
+    if (!found && !cupTeam) {
       const fresh = findNewTeam(rest);
       if (fresh) {
         const undecided = isUndecidedTeamName(fresh.name);
@@ -413,14 +429,21 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
     }
     // 팀 이름 없이 하키·아이스하키·한돈배가 있거나, 거의 '경기'·'훈련'뿐인 줄('경기 vs 트리걸스 3:0')만 고른 팀으로.
     // ('노래 경기'·'걷기 대회'처럼 다른 말이 붙으면 받지 않는다)
-    const fallback = !found && options.fallbackTeam !== null && (CALENDAR_HOCKEY.test(rest) || genericOnly(withoutNames(rest, knownOpponents))) ? pickFallback() : null;
-    if (!found && !fallback) {
+    const fallback = !found && !cupTeam && options.fallbackTeam !== null && (CALENDAR_HOCKEY.test(rest) || genericOnly(withoutNames(rest, knownOpponents))) ? pickFallback() : null;
+    if (!found && !fallback && !cupTeam) {
       const word = firstWord(rest);
       error(word && !HOCKEY_WORD.test(word) ? `등록된 팀이 아니에요 · ${word}` : '팀 이름이 없어요', { date: date.key, title });
       continue;
     }
-    const team = found?.team ?? (fallback as Team);
+    const team = found?.team ?? cupTeam ?? (fallback as Team);
     if (found) rest = cut(rest, found.start, found.end);
+    // 경기인 대회 이름은 떼어 메모 맨 앞에 (상대 팀으로 읽지 않도록)
+    let cupLabel = '';
+    const cupHit = cup?.kind === 'match' ? tournamentOf(rest) : null;
+    if (cupHit) {
+      cupLabel = clean(rest.slice(cupHit.start, cupHit.end));
+      rest = cut(rest, cupHit.start, cupHit.end);
+    }
 
     const time = readMinutes(rest);
     if (time.error) {
@@ -432,11 +455,12 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
     let totalMinutes = time.minutes ?? team.defaultMinutes;
     const notes: string[] = [];
     if (fallback) notes.push('팀 이름 없는 하키 일정');
+    else if (cupTeam && cup) notes.push(cup.team && nameKey(cupTeam.name) === nameKey(cup.team) ? `${cup.label} → ${cupTeam.name}` : '팀 이름 없는 하키 일정');
     // 위 줄 연도를 따른 건 그대로 두고, 연도를 짐작했을 때만 알린다
     if (!date.explicitYear && carryYear === null) notes.push(`${date.year}년으로 읽었어요`);
 
     const tournament = find(rest, TOURNAMENT);
-    const matchWord = find(rest, MATCH_WORD) ?? tournament;
+    const matchWord = find(rest, MATCH_WORD) ?? tournament ?? (cupLabel ? { start: 0, end: 0, groups: [] } : null);
     const versus = find(rest, VERSUS);
     // 경기·게임(시합·vs·○○배 포함)이라는 말이 없으면 훈련. 숫자:숫자가 있어도 훈련이고 숫자는 메모에 남긴다 ('블랙핑크 훈련 10:15').
     // 다만 상대 팀 이름(하키팀 목록·예전 상대)과 점수가 같이 있으면 경기 ('블랙핑크 트리걸스 3:0')
@@ -456,7 +480,7 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
       }
       // 대회 이름은 따로 떼어 메모 맨 앞에
       let body = rest;
-      const tournaments: string[] = [];
+      const tournaments: string[] = cupLabel ? [cupLabel] : [];
       for (let hit = find(body, TOURNAMENT); hit; hit = find(body, TOURNAMENT)) {
         tournaments.push(clean(body.slice(hit.start, hit.end)));
         body = cut(body, hit.start, hit.end);
@@ -533,7 +557,9 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
         error(`상대 팀 이름은 ${DATA_LIMITS.opponentName}자까지예요`);
         continue;
       }
-      const opponentName = findSameName(knownOpponents, opponent) ?? normalizeName(opponent);
+      // '로켓걸즈'처럼 다르게 적은 팀 이름은 원래 이름으로
+      const canonical = canonicalTeamName(opponent);
+      const opponentName = findSameName(knownOpponents, canonical) ?? normalizeName(canonical);
       if (!knownOpponents.includes(opponentName)) knownOpponents.push(opponentName);
       input = { kind: 'match', date: date.key, teamId: team.id, totalMinutes, memo: memo.slice(0, DATA_LIMITS.memo), opponentName, myScore, opponentScore };
     } else {
@@ -544,17 +570,15 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
       input = { kind: 'training', date: date.key, teamId: team.id, totalMinutes, memo: [memoPrefix, clean(leftover)].filter(Boolean).join(' ').slice(0, DATA_LIMITS.memo), skillMinutes: skills.skillMinutes };
     }
 
+    // 앱에 있는 같은 날·팀·종류 기록과 하나씩 짝짓는다: 남은 기록이 있으면 겹치는 줄, 없으면 새 기록
+    // (같은 날 시간대가 다른 운동 두 번은 둘 다 넣는다. 애매한 일정은 기록을 차지하지 않는다)
     const key = `${input.date}|${input.teamId}|${input.kind}`;
-    if (existingKeys.has(key)) {
+    const left = existingCounts.get(key) ?? 0;
+    if (left > 0) {
+      if (!doubtful) existingCounts.set(key, left - 1);
       rows.push({ status: 'skipped', line, text: raw, reason: '이미 달력에 있어요', input, team, doubtful, title });
       continue;
     }
-    if (pastedKeys.has(key)) {
-      rows.push({ status: 'skipped', line, text: raw, reason: '위에 같은 날·같은 팀 기록이 있어요', input, team, doubtful, title });
-      continue;
-    }
-    // 애매한 일정은 다른 줄을 막지 않는다 (사람이 고르기 전까지는 넣지 않을 수도 있으니)
-    if (!doubtful) pastedKeys.add(key);
     inputs.push(input);
     if (fallback) fallbackCount += 1;
     rows.push({ status: 'ready', line, text: raw, input, team, note: notes.length > 0 ? notes.join(' · ') : null, doubtful, title });

@@ -2,6 +2,7 @@ import { nextTeamColor } from './teamColors';
 import { nextTeamIcon, type TeamIconId } from './teamIcons';
 import type { Team, TeamInput } from './types';
 import { nameKey } from '../utils/text';
+import { findTeamPreset } from './teamPresets';
 
 /**
  * 이전 기록 복원에서 처음 보는 팀을 만들 때, 이름을 보고 어울리는 아이콘·색을 고른다.
@@ -69,6 +70,7 @@ export function guessTeamInput(name: string, existing: readonly Pick<Team, 'icon
     name,
     icon: guessTeamIcon(name, existing.map((team) => team.icon)),
     color: guessTeamColor(name, existing.map((team) => team.color)),
-    defaultMinutes,
+    // 블랙핑크·퀸즈 80분, 캐피탈스 120분처럼 팀마다 정해 둔 훈련 시간
+    defaultMinutes: findTeamPreset(name)?.defaultMinutes ?? defaultMinutes,
   };
 }

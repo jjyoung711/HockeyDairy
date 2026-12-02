@@ -35,15 +35,15 @@ export function choiceOf(row: ImportRow, chosen: ReadonlyMap<string, ImportChoic
   return chosen.get(rowKey(row)) ?? defaultChoice(row);
 }
 
-/** 훈련 ↔ 경기로 바꾼 기록 (시간은 기본값이면 그 종류의 기본값으로: 훈련 1시간 30분, 경기 1시간) */
-export function convertInput(input: RecordInput, kind: 'training' | 'match'): RecordInput {
+/** 훈련 ↔ 경기로 바꾼 기록 (시간은 기본값이면 그 종류의 기본값으로: 훈련은 팀 기본 시간, 경기 1시간) */
+export function convertInput(input: RecordInput, kind: 'training' | 'match', trainingMinutes = TRAINING_MINUTES): RecordInput {
   if (input.kind === kind) return input;
   const base = { date: input.date, teamId: input.teamId };
   if (kind === 'match') {
     return {
       ...base,
       kind: 'match',
-      totalMinutes: input.totalMinutes === TRAINING_MINUTES ? MATCH_DEFAULT_MINUTES : input.totalMinutes,
+      totalMinutes: input.totalMinutes === TRAINING_MINUTES || input.totalMinutes === trainingMinutes ? MATCH_DEFAULT_MINUTES : input.totalMinutes,
       memo: input.memo,
       opponentName: UNKNOWN_OPPONENT,
       myScore: null,
@@ -54,7 +54,7 @@ export function convertInput(input: RecordInput, kind: 'training' | 'match'): Re
   return {
     ...base,
     kind: 'training',
-    totalMinutes: input.totalMinutes === MATCH_DEFAULT_MINUTES ? TRAINING_MINUTES : input.totalMinutes,
+    totalMinutes: input.totalMinutes === MATCH_DEFAULT_MINUTES ? trainingMinutes : input.totalMinutes,
     memo: [input.memo, ...extra].filter(Boolean).join(' '),
     skillMinutes: {},
   };
@@ -92,10 +92,12 @@ export function decideImport(result: ImportParseResult, chosen: ReadonlyMap<stri
     if (row.status === 'ready' || (row.status === 'skipped' && row.input)) base = row.input ?? null;
     else if (row.status === 'error' && row.review) {
       const team = fallbackTeam();
-      base = { kind: 'training', date: row.review.date, teamId: team.id, totalMinutes: TRAINING_MINUTES, memo: row.review.title, skillMinutes: {} };
+      base = { kind: 'training', date: row.review.date, teamId: team.id, totalMinutes: team.defaultMinutes, memo: row.review.title, skillMinutes: {} };
     }
     if (!base) continue;
-    const input = convertInput(base, choice);
+    const baseTeamId = base.teamId;
+    const team = allTeams.find((candidate) => candidate.id === baseTeamId) ?? result.newTeams.find((candidate) => candidate.id === baseTeamId) ?? ((undecided as Team | null)?.id === baseTeamId ? (undecided as Team | null) ?? undefined : undefined);
+    const input = convertInput(base, choice, team?.defaultMinutes ?? TRAINING_MINUTES);
     inputs.push(input);
     rows.push(row);
     usedTeamIds.add(input.teamId);

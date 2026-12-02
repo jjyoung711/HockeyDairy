@@ -62,12 +62,12 @@ function RowInfo({ row, choice, fallbackName }: { row: ImportRow; choice: Import
       <span className="import-main">
         <b className="import-title">{title}</b>
         <span className="import-detail">
-          {choice === 'training' || choice === 'match' ? `${fallbackName} · ${choice === 'match' ? '경기 1시간' : '훈련 1시간 30분'}` : row.status === 'ready' ? '' : row.reason}
+          {choice === 'training' || choice === 'match' ? `${fallbackName} · ${choice === 'match' ? '경기 1시간' : '훈련'}` : row.status === 'ready' ? '' : row.reason}
         </span>
       </span>
     );
   }
-  const shown = choice === 'training' || choice === 'match' ? convertInput(input, choice) : input;
+  const shown = choice === 'training' || choice === 'match' ? convertInput(input, choice, team.defaultMinutes) : input;
   const details: string[] = [];
   if (shown.kind === 'training' && input.kind === 'training') {
     const skills = TRAINING_SKILLS.filter((skill) => skill.id in input.skillMinutes).map((skill) => skill.label);

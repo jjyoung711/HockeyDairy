@@ -47,6 +47,8 @@ export async function seed(page: Page, data: unknown): Promise<void> {
     localStorage.clear();
     sessionStorage.clear();
     localStorage.setItem(key, value);
+    // 넣어 둔 팀 시간(블랙핑크 90분 등)을 그대로 쓰도록, 한 번만 하는 팀 시간 맞추기는 이미 했다고 둔다
+    localStorage.setItem('hockey-journal:preset-minutes:v1', '1');
   }, [STORAGE_KEY, JSON.stringify(data)] as const);
 }
 

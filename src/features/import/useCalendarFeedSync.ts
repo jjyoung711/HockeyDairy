@@ -10,8 +10,9 @@ export type FeedSyncOutcome = { ok: true; added: number; fixed: number; teams: n
 
 /** 여러 화면에서 불러도 한 번에 하나만 받아 온다 */
 let running = false;
-/** 하키 아닌 기록 정리 알림은 앱을 열 때 한 번만 */
+/** 하키 아닌 기록 정리·빠진 일정 알림은 앱을 열 때 한 번만 */
 let staleNoticeShown = false;
+let missedNoticeShown = false;
 
 /**
  * 연결된 캘린더에서 새 하키 일정을 가져와 기록으로 넣는다.
@@ -98,16 +99,26 @@ export function useCalendarFeedSync(options: { auto: boolean }) {
               : undefined,
           );
         }
-        writeFeed({ ...latest, events, lastSync: attempt, lastAttempt: attempt, lastError: null });
+        // 빠진 일정 목록: 이번에 넣은 일정은 빼고
+        const missed = plan.missed.filter((item) => !events[item.key]?.recordId);
+        const newlyMissed = missed.filter((item) => !(latest.missed ?? []).some((old) => old.key === item.key)).length;
+        writeFeed({ ...latest, events, missed, lastSync: attempt, lastAttempt: attempt, lastError: null });
         // 예전 규칙으로 들어온 하키 아닌 기록(교회 예배 등)이 있으면 정리하러 가자고 한 번 알린다
+        let noticed = false;
         if (autoRef.current && added === 0 && fixed === 0 && !staleNoticeShown) {
           const stale = staleFeedRecords({ events }, dataRef.current);
           if (stale.length > 0) {
             staleNoticeShown = true;
+            noticed = true;
             toast.show(`하키가 아닌 일정에서 들어온 기록 ${stale.length}개가 있어요`, {
               action: { label: '정리하기', onPress: () => navigate(routeBuilders.calendarSync()) },
             });
           }
+        }
+        // 새로 빠진 하키 의심 일정이 있으면 한 번 알린다
+        if (autoRef.current && added === 0 && fixed === 0 && !noticed && !missedNoticeShown && newlyMissed > 0) {
+          missedNoticeShown = true;
+          toast.show(`빠진 하키 일정 ${missed.length}개`, { action: { label: '보기', onPress: () => navigate(routeBuilders.calendarSync()) } });
         }
         return { ok: true, added, fixed, teams };
       } finally {

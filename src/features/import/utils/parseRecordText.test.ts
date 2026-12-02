@@ -104,7 +104,7 @@ describe('이전 기록 붙여 넣기', () => {
     expect(undecided.inputs[2]).toMatchObject({ memo: '로켓츠' });
   });
 
-  it('틀린 줄은 이유와 함께 건너뛰고, 있는 기록·겹친 줄은 넣지 않는다', () => {
+  it('틀린 줄은 이유와 함께 건너뛰고, 있는 기록과 겹친 줄은 넣지 않는다 (같은 날 두 번 운동은 둘 다)', () => {
     const result = parse(
       ['날짜 팀', '2026/13/1 블랙핑크', '2026/12/25 블랙핑크', '2026/11/1 친구랑 놀기', '2026/11/1', '2026/11/2 블랙핑크 경기 레드윙즈', '2026/10/1 블랙핑크', '2026/11/4 퀸즈', '2026/11/4 퀸즈', '2026/10/2 블랙핑크 경기 레드윙즈 2:0'].join('\n'),
     );
@@ -118,10 +118,10 @@ describe('이전 기록 붙여 넣기', () => {
       'ready',
       '이미 달력에 있어요',
       'ready',
-      '위에 같은 날·같은 팀 기록이 있어요',
+      'ready',
       '이미 달력에 있어요',
     ]);
-    expect(result).toMatchObject({ readyCount: 2, skippedCount: 3, errorCount: 5 });
+    expect(result).toMatchObject({ readyCount: 3, skippedCount: 2, errorCount: 5 });
     // 점수 없는 경기도 상대 팀만으로 들어간다
     expect(result.inputs[0]).toMatchObject({ kind: 'match', date: '2026-11-02', opponentName: '레드윙즈', myScore: null, opponentScore: null });
     expect(result.rows[1]?.line).toBe(2);
@@ -198,5 +198,33 @@ describe("줄여 부르는 팀 이름 ('블핑' = 블랙핑크)", () => {
       ['2026-11-07', 'bp', 'training'],
       ['2026-11-08', 'bp', 'match'],
     ]);
+  });
+});
+
+describe('이미 있는 기록과 하나씩 짝짓기', () => {
+  it('같은 날·팀·종류 기록이 하나 있으면 줄 하나만 겹친 것으로 보고, 나머지는 넣는다', () => {
+    const result = parse(['2026/10/1 블랙핑크 훈련', '2026/10/1 블랙핑크 훈련 슈팅', '2026/10/1 블랙핑크 경기 레드윙즈'].join('\n'));
+    expect(result.rows.map((row) => row.status)).toEqual(['skipped', 'ready', 'ready']);
+  });
+
+  it('대회 이름만 있어도 그 팀 경기 (레이디스컵·동천리그 = 블랙핑크, 비어리그·한돈배 = 퀸즈, 목동하키 = 퀸즈 훈련)', () => {
+    const result = parse(['2026/11/10 레이디스컵', '2026/11/11 동천 리그 3:1 트리걸스', '2026/11/12 비어리그', '2026/11/13 한돈배 예선', '2026/11/14 목동하키', '2026/11/15 아이스박스 대회'].join('\n'));
+    expect(result.rows.map((row) => (row.status === 'ready' ? [row.team.name, row.input.kind, row.input.totalMinutes] : row.status))).toEqual([
+      ['블랙핑크', 'match', 60],
+      ['블랙핑크', 'match', 60],
+      ['퀸즈', 'match', 60],
+      ['퀸즈', 'match', 60],
+      ['퀸즈', 'training', 60],
+      ['팀 미정', 'match', 60],
+    ]);
+    expect(result.inputs[0]).toMatchObject({ memo: '레이디스컵', opponentName: '상대 미정' });
+    expect(result.inputs[1]).toMatchObject({ opponentName: '트리걸스', myScore: 3, opponentScore: 1 });
+  });
+});
+
+describe('괄호 메모', () => {
+  it("'퀸즈 3(팬츠!!!!!!!)'은 퀸즈 훈련, 메모는 괄호까지 그대로", () => {
+    const result = parse('2026/11/14 퀸즈 3(팬츠!!!!!!!)');
+    expect(result.inputs[0]).toMatchObject({ kind: 'training', teamId: 'qu', memo: '3(팬츠!!!!!!!)' });
   });
 });
