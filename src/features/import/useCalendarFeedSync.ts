@@ -56,7 +56,7 @@ export function useCalendarFeedSync(options: { auto: boolean }) {
         let fixed = 0;
         const recordIds: string[] = [];
         const teamIds: string[] = [];
-        if (plan.parsed.readyCount > 0) {
+        if (plan.parsed.inputs.length > 0) {
           const saved = await actions.importRecords(
             plan.parsed.inputs,
             plan.parsed.newTeams.map((team) => ({ id: team.id, name: team.name, color: team.color, icon: team.icon, defaultMinutes: team.defaultMinutes })),

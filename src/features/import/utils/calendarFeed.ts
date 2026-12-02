@@ -317,7 +317,7 @@ export function planFeedSync(
   // 캘린더와 이어진 기록은 그 일정의 것이라, 겹침은 이어지지 않은 기록(손으로 쓴 기록·복원으로 넣은 기록)과만 본다
   const linkedIds = new Set(Object.values(events).flatMap((event) => (event.recordId ? [event.recordId] : [])));
   const unlinked = data.records.filter((record) => !linkedIds.has(record.id));
-  const options = { teams: data.teams, today, fallbackTeam: 'undecided' as const, unknownTeams: 'create' as const };
+  const options = { teams: data.teams, today, fallbackTeam: 'undecided' as const, unknownTeams: 'create' as const, convertUndecided: false };
   const parsed = parseRecordText(fresh.map((row) => row.line).join('\n'), { ...options, existing: unlinked });
   const addKeys: string[] = [];
   const updates: FeedUpdate[] = [];
@@ -325,7 +325,11 @@ export function planFeedSync(
     const row = fresh[result.line - 1];
     if (!row) continue;
     events[row.key] = { line: row.line };
-    if (result.status === 'ready') addKeys.push(row.key);
+    // 그날 손으로 적어 둔 경기에 캘린더 점수·상대를 넣는다 (새 기록이 아니다)
+    if (result.status === 'ready' && result.update) {
+      unlinkedSeen.push(row);
+      updates.push({ key: row.key, recordId: result.update.recordId, input: result.input, linked: false });
+    } else if (result.status === 'ready') addKeys.push(row.key);
     else if (result.status === 'skipped' && result.input) {
       unlinkedSeen.push(row);
       const fill = fillScore(unlinked, result.input);

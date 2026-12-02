@@ -1,6 +1,6 @@
 import { MATCH_DEFAULT_MINUTES, UNKNOWN_OPPONENT } from '../../../domain/recordKinds';
 import { guessTeamInput, UNDECIDED_TEAM_NAME, isUndecidedTeamName } from '../../../domain/teamGuess';
-import type { RecordInput, Team } from '../../../domain/types';
+import type { HockeyRecord, RecordId, RecordInput, Team } from '../../../domain/types';
 import { nameKey } from '../../../utils/text';
 import { NEW_TEAM_PREFIX, type ImportParseResult, type ImportRow } from './parseRecordText';
 
@@ -62,6 +62,8 @@ export function convertInput(input: RecordInput, kind: 'training' | 'match', tra
 
 export interface DecidedImport {
   inputs: RecordInput[];
+  /** 그날 이미 있는 경기에 점수·상대를 넣을 것 (기록 id → 고친 뒤 모습) */
+  updates: { recordId: RecordId; input: RecordInput; before: HockeyRecord }[];
   /** 같이 만들 새 팀 (임시 id) */
   newTeams: Team[];
   /** 넣을 줄 (rows 순서) */
@@ -85,9 +87,16 @@ export function decideImport(result: ImportParseResult, chosen: ReadonlyMap<stri
     return undecided;
   };
 
+  const updates: DecidedImport['updates'] = [];
   for (const row of result.rows) {
     const choice = choiceOf(row, chosen);
     if (choice === null || choice === 'delete') continue;
+    // 그날 경기에 점수 넣기: 훈련·경기 어느 쪽을 골라도 그 경기를 고친다
+    if (row.status === 'ready' && row.update) {
+      updates.push({ recordId: row.update.recordId, input: row.input, before: row.update.before });
+      rows.push(row);
+      continue;
+    }
     let base: RecordInput | null = null;
     if (row.status === 'ready' || (row.status === 'skipped' && row.input)) base = row.input ?? null;
     else if (row.status === 'error' && row.review) {
@@ -105,5 +114,5 @@ export function decideImport(result: ImportParseResult, chosen: ReadonlyMap<stri
 
   const candidates = [...result.newTeams, ...(undecided ? [undecided] : [])];
   const newTeams = candidates.filter((team, index) => team.id.startsWith(NEW_TEAM_PREFIX) && usedTeamIds.has(team.id) && candidates.findIndex((other) => other.id === team.id) === index);
-  return { inputs, newTeams, rows };
+  return { inputs, updates, newTeams, rows };
 }

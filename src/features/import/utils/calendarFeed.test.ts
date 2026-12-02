@@ -108,7 +108,9 @@ describe('캘린더 자동 연결', () => {
   it('앱에 직접 적어 둔 점수 없는 경기에 캘린더 점수를 채운다', () => {
     const manual: HockeyRecord = { id: 'mine', kind: 'match', date: '2026-11-21', teamId: 'team-a', totalMinutes: 60, memo: '', opponentName: '상대 미정', myScore: null, opponentScore: null, createdAt: 'x', updatedAt: 'x' } as HockeyRecord;
     const plan = planFeedSync(ics([['20261121', '블랙핑크 트리걸스 3:0']]), { teams, records: [manual] }, empty, '2026-11-22');
-    expect(plan.parsed.readyCount).toBe(0);
+    // 새 기록은 넣지 않고 그 경기에 점수만
+    expect(plan.parsed.inputs).toHaveLength(0);
+    expect(plan.addKeys).toEqual([]);
     expect(plan.updates[0]).toMatchObject({ recordId: 'mine', linked: false, input: { opponentName: '트리걸스', myScore: 3, opponentScore: 0 } as Partial<RecordInput> });
   });
 

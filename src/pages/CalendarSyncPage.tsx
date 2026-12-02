@@ -266,9 +266,9 @@ export function CalendarSyncPage() {
           </p>
           {found.plan.parsed.skippedCount > 0 ? <p className="sync-status-time">이미 앱에 있는 {found.plan.parsed.skippedCount}개는 빼요</p> : null}
           <div className="sync-actions">
-            {found.plan.parsed.readyCount > 0 ? (
+            {found.plan.parsed.inputs.length > 0 ? (
               <Button block onClick={() => finish(found.url, found.plan, true)}>
-                {found.plan.parsed.readyCount}개 미리 보고 넣기
+                {found.plan.parsed.inputs.length}개 미리 보고 넣기
               </Button>
             ) : null}
             <Button block variant="secondary" onClick={() => finish(found.url, found.plan, false)}>

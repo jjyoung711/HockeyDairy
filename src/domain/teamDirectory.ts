@@ -40,6 +40,7 @@ const EXTRA_ALIASES: Readonly<Record<string, readonly string[]>> = {
 const SHORT_NAMES: Readonly<Record<string, readonly string[]>> = {
   '블랙핑크': ['블핑', '불핑', '볼핑'],
   '로켓걸스': ['로켓걸즈'],
+  '와이번즈걸즈': ['와이번즈걸스'],
 };
 
 /** 줄여 부르거나 다르게 적은 이름이면 원래 이름 ('로켓걸즈' → '로켓걸스'), 아니면 그대로 */

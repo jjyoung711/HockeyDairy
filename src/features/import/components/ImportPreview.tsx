@@ -40,7 +40,7 @@ function dateOf(row: ImportRow): string | null {
 }
 
 /** 사람이 고를 때 덜 중요한 안내 (팀·상대는 줄에 이미 보인다) */
-const QUIET_NOTES = new Set(['팀 이름 없는 하키 일정', '상대 팀 없음']);
+const QUIET_NOTES = new Set(['팀 이름 없는 하키 일정', '상대 팀 없음', '점수 추가', '점수 바꾸기']);
 
 /** 원래 일정 제목 */
 function titleOf(row: ImportRow): string {
@@ -67,7 +67,9 @@ function RowInfo({ row, choice, fallbackName }: { row: ImportRow; choice: Import
       </span>
     );
   }
-  const shown = choice === 'training' || choice === 'match' ? convertInput(input, choice, team.defaultMinutes) : input;
+  // 그날 경기에 점수 넣기는 경기 그대로
+  const update = row.status === 'ready' && row.update ? row.update : null;
+  const shown = !update && (choice === 'training' || choice === 'match') ? convertInput(input, choice, team.defaultMinutes) : input;
   const details: string[] = [];
   if (shown.kind === 'training' && input.kind === 'training') {
     const skills = TRAINING_SKILLS.filter((skill) => skill.id in input.skillMinutes).map((skill) => skill.label);
@@ -83,6 +85,7 @@ function RowInfo({ row, choice, fallbackName }: { row: ImportRow; choice: Import
         <TeamIcon icon={team.icon} color={team.color} size={14} />
         <span className="import-team-name">{team.name}</span>
         {isNewTeamId(team.id) ? <span className="import-kind import-kind--new">새 팀</span> : null}
+        {update ? <span className="import-kind import-kind--update">{update.before.kind === 'match' && update.before.myScore !== null ? '점수 바꾸기' : '점수 추가'}</span> : null}
         <span className="import-into-text">
           {shown.kind === 'match' ? `경기${shown.opponentName ? ` vs ${shown.opponentName}` : ''}` : '훈련'} · {formatHoursMinutes(shown.totalMinutes)}
         </span>
@@ -211,7 +214,9 @@ export function ImportPreview({ result, fallbackName, chosen, onChoose, count }:
               key={option.id}
               type="button"
               role="radio"
-              aria-checked={choice === option.id}
+              // 이미 있는 경기에 점수를 넣는 줄은 훈련으로 바꿀 수 없다
+              disabled={row.status === 'ready' && row.update !== undefined && option.id === 'training'}
+              aria-checked={(row.status === 'ready' && row.update !== undefined && choice === 'training' ? 'match' : choice) === option.id}
               className={cx('review-choice', `review-choice--${option.id}`)}
               onPointerDown={(event) => begin(event, key, option.id)}
               onClick={(event) => {

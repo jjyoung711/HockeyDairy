@@ -20,6 +20,7 @@ import { routeBuilders } from '../routing/routeBuilders';
 import { useNavigateUp } from '../routing/useNavigateUp';
 import { useParamlessRoute } from '../routing/usePageRoute';
 import { useHockeyData } from '../state/useHockeyData';
+import type { HockeyRecord, Team } from '../domain/types';
 import { currentYear, monthKeyOfDate, todayDateKey } from '../utils/localDate';
 
 /**
@@ -94,7 +95,7 @@ export function RecordImportPage() {
     });
   }, []);
   const decided = useMemo(() => decideImport(result, chosen, data.teams, fallbackTeam), [result, chosen, data.teams, fallbackTeam]);
-  const readyCount = text === deferredText ? decided.inputs.length : 0;
+  const readyCount = text === deferredText ? decided.inputs.length + decided.updates.length : 0;
   // 팀을 모르는 줄을 훈련·경기로 고른 수 (팀 이름 없는 일정 팀으로 들어간다)
   const unknownChosen = decided.rows.filter((row) => row.status === 'error').length;
 
@@ -106,25 +107,50 @@ export function RecordImportPage() {
   const importNow = async () => {
     if (busy || readyCount === 0) return;
     setBusy(true);
-    const saved = await actions.importRecords(
-      decided.inputs,
-      decided.newTeams.map((team) => ({ id: team.id, name: team.name, color: team.color, icon: team.icon, defaultMinutes: team.defaultMinutes })),
-    );
+    let records: HockeyRecord[] = [];
+    let teams: Team[] = [];
+    if (decided.inputs.length > 0) {
+      const saved = await actions.importRecords(
+        decided.inputs,
+        decided.newTeams.map((team) => ({ id: team.id, name: team.name, color: team.color, icon: team.icon, defaultMinutes: team.defaultMinutes })),
+      );
+      if (!saved.ok) {
+        setBusy(false);
+        toast.show(saved.error, { tone: 'error' });
+        return;
+      }
+      ({ records, teams } = saved.value);
+    }
+    // 그날 이미 있는 경기에 점수·상대 넣기
+    const fixed: HockeyRecord[] = [];
+    for (const update of decided.updates) {
+      const saved = await actions.saveRecord(update.recordId, update.input);
+      if (saved.ok) fixed.push(update.before);
+    }
     setBusy(false);
-    if (!saved.ok) {
-      toast.show(saved.error, { tone: 'error' });
+    if (records.length === 0 && fixed.length === 0) {
+      toast.show('넣지 못했어요. 다시 해 주세요.', { tone: 'error' });
       return;
     }
     writeImportDraft('');
-    const { records, teams } = saved.value;
     const ids = records.map((record) => record.id);
     const teamIds = teams.map((team) => team.id);
-    const latest = records.reduce((max, record) => (record.date > max ? record.date : max), records[0]?.date ?? todayDateKey());
-    toast.show(`기록 ${ids.length}개를 넣었어요${teams.length > 0 ? ` · 새 팀 ${teams.length}개` : ''}`, {
+    const dates = [...records.map((record) => record.date), ...fixed.map((record) => record.date)];
+    const latest = dates.reduce((max, date) => (date > max ? date : max), dates[0] ?? todayDateKey());
+    const parts = [ids.length > 0 ? `기록 ${ids.length}개를 넣었어요` : null, fixed.length > 0 ? `경기 ${fixed.length}개에 점수를 넣었어요` : null, teams.length > 0 ? `새 팀 ${teams.length}개` : null].filter(Boolean);
+    toast.show(parts.join(' · '), {
       action: {
         label: '되돌리기',
         onPress: () => {
-          void actions.deleteRecords(ids, teamIds).then((undone) => toast.show(undone.ok ? '넣은 기록을 뺐어요' : undone.error, undone.ok ? undefined : { tone: 'error' }));
+          void (async () => {
+            const undone = ids.length > 0 ? await actions.deleteRecords(ids, teamIds) : ({ ok: true } as const);
+            // 점수를 넣은 경기는 넣기 전 모습으로
+            for (const before of fixed) {
+              const { id, createdAt: _created, updatedAt: _updated, ...input } = before;
+              await actions.saveRecord(id, input);
+            }
+            toast.show(undone.ok ? (fixed.length > 0 ? '넣은 기록을 되돌렸어요' : '넣은 기록을 뺐어요') : undone.error, undone.ok ? undefined : { tone: 'error' });
+          })();
         },
       },
     });
@@ -318,7 +344,7 @@ export function RecordImportPage() {
         </section>
       ) : null}
 
-      {deferredText.trim() ? <ImportPreview result={result} fallbackName={fallbackTeam === 'undecided' ? '팀 미정' : fallbackTeam.name} chosen={chosen} onChoose={choose} count={decided.inputs.length} /> : null}
+      {deferredText.trim() ? <ImportPreview result={result} fallbackName={fallbackTeam === 'undecided' ? '팀 미정' : fallbackTeam.name} chosen={chosen} onChoose={choose} count={decided.inputs.length + decided.updates.length} /> : null}
 
       <div className="sticky-actions">
         <Button block disabled={readyCount === 0} busy={busy} onClick={importNow}>

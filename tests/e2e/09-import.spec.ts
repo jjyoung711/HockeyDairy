@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { appData, expectPath, readData, seed, training } from './helpers';
+import { appData, expectPath, game, readData, seed, training } from './helpers';
 
 test('이전 기록 복원: 붙여 넣으면 줄마다 읽어 미리 보여주고, 처음 보는 팀은 새 팀으로 만들어 한 번에 넣는다', async ({ page }) => {
   await seed(page, appData([training('2025-03-01', 'team-a', 90)]));
@@ -173,4 +173,29 @@ test('점수·상대 팀을 몰라도 경기를 복원한다 (시간 없으면 1
     ['match', 60, '레드윙즈', null, ''],
     ['match', 60, '상대 미정', null, '한돈배'],
   ]);
+});
+
+test('경기 기록 표를 붙여 넣으면, 그날 이미 있는 경기에는 점수·상대를 넣고 없는 날은 새 경기로 넣는다', async ({ page }) => {
+  await seed(page, appData([game('2025-09-11', 'team-a', '상대 미정', 0, 0)].map((record) => ({ ...record, myScore: null, opponentScore: null, memo: '레이디스컵' }))));
+  await page.goto('/settings/import');
+  await page.locator('#import-text').fill(
+    ['2025 하남 아이스박스 레이디스컵 3대3 | 블랙핑크', '날짜 | 상대 팀 | 블랙핑크-상대 | 결과', '', '2025.09.11 | 로켓걸스 | 1-4 | 패', '2025.09.25 | 와이번즈걸스 | 1-4 | 패'].join('\n'),
+  );
+  const preview = page.getByTestId('import-preview');
+  await expect(page.getByTestId('import-ready-count')).toHaveText('2');
+  const update = preview.locator('[data-status="ready"]').filter({ hasText: '점수 추가' });
+  await expect(update).toHaveCount(1);
+  await expect(update).toContainText('로켓걸스');
+  await page.getByRole('button', { name: '기록 2개 넣기' }).click();
+  await expect(page.getByText('기록 1개를 넣었어요 · 경기 1개에 점수를 넣었어요')).toBeVisible();
+  const data = await readData(page);
+  expect(data.records.map((record) => [record.date, record.kind, record.opponentName, record.myScore, record.opponentScore])).toEqual([
+    ['2025-09-11', 'match', '로켓걸스', 1, 4],
+    ['2025-09-25', 'match', '와이번즈걸즈', 1, 4],
+  ]);
+  // 되돌리면 새 경기는 빠지고, 점수를 넣은 경기는 원래대로
+  await page.getByRole('button', { name: '되돌리기' }).click();
+  await expect(page.getByText('넣은 기록을 되돌렸어요')).toBeVisible();
+  const undone = await readData(page);
+  expect(undone.records.map((record) => [record.date, record.opponentName, record.myScore])).toEqual([['2025-09-11', '상대 미정', null]]);
 });

@@ -119,9 +119,12 @@ describe('이전 기록 붙여 넣기', () => {
       '이미 달력에 있어요',
       'ready',
       'ready',
-      '이미 달력에 있어요',
+      // 그날 경기가 있으면 새로 넣지 않고 그 경기 점수를 바꾼다 (1:0 → 2:0)
+      'ready',
     ]);
-    expect(result).toMatchObject({ readyCount: 3, skippedCount: 2, errorCount: 5 });
+    expect(result).toMatchObject({ readyCount: 4, skippedCount: 1, errorCount: 5 });
+    expect(result.rows[9]).toMatchObject({ status: 'ready', update: { recordId: 'r2' }, input: { myScore: 2, opponentScore: 0, opponentName: '레드윙즈' }, note: '점수 바꾸기' });
+    expect(result.inputs).toHaveLength(3);
     // 점수 없는 경기도 상대 팀만으로 들어간다
     expect(result.inputs[0]).toMatchObject({ kind: 'match', date: '2026-11-02', opponentName: '레드윙즈', myScore: null, opponentScore: null });
     expect(result.rows[1]?.line).toBe(2);
@@ -175,8 +178,8 @@ describe('이전 기록 붙여 넣기', () => {
     expect(parse('2026/11/11 블랙핑크 트리걸스 2:10').inputs[0]).toMatchObject({ kind: 'match', opponentName: '트리걸스', myScore: 2, opponentScore: 10, totalMinutes: 60 });
     expect(parse('2026/11/12 블랙핑크 트리걸스 10:12').inputs[0]).toMatchObject({ kind: 'match', myScore: 10, opponentScore: 12 });
     expect(parse('2026/11/12 블랙핑크 경기 3:2 아이스킹즈 첫 승').inputs[0]).toMatchObject({ kind: 'match', opponentName: '아이스킹즈', memo: '첫 승' });
-    // 처음 보는 이름이고 경기라는 말이 없으면 훈련
-    expect(parse('2026/11/12 블랙핑크 3:2 아이스킹즈 첫 승').inputs[0]).toMatchObject({ kind: 'training' });
+    // 경기라는 말이 없어도 이름 + 점수(+ 승·패)면 경기
+    expect(parse('2026/11/12 블랙핑크 3:2 아이스킹즈 첫 승').inputs[0]).toMatchObject({ kind: 'match', opponentName: '아이스킹즈', myScore: 3, memo: '첫 승' });
     // 대회 이름(○○배)은 경기로, 이름과 단계는 메모로
     expect(parse('2026/11/15 블랙핑크 한돈배 예선 3:2 레드윙즈').inputs[0]).toMatchObject({ kind: 'match', opponentName: '레드윙즈', memo: '한돈배 예선', myScore: 3 });
     expect(parse('2026/11/16 블랙핑크 회장배 결승').inputs[0]).toMatchObject({ kind: 'match', opponentName: '상대 미정', memo: '회장배 결승', totalMinutes: 60 });
@@ -242,6 +245,105 @@ describe('보는 일정·붙여 쓴 팀 이름·강릉 하키', () => {
       ['블랙핑크', 'training', 90],
       ['블랙핑크', 'training', 120],
       ['블랙핑크', 'training', 60],
+    ]);
+  });
+});
+
+describe('경기 기록 표 붙여 넣기 · 그날 경기에 점수 넣기', () => {
+  const all: Team[] = [
+    ...teams,
+    { id: 'vo', name: '볼트', color: '#257de0', icon: 'triangle', defaultMinutes: 90, active: true, createdAt: stamp },
+    { id: 'un', name: '팀 미정', color: '#8a94a6', icon: 'circle', defaultMinutes: 90, active: true, createdAt: stamp },
+  ];
+  const match = (id: string, date: string, teamId: string, extra: Partial<HockeyRecord> = {}) =>
+    ({ id, kind: 'match', date, teamId, totalMinutes: 60, memo: '', opponentName: '상대 미정', myScore: null, opponentScore: null, createdAt: stamp, updatedAt: stamp, ...extra }) as HockeyRecord;
+  const table = [
+    '2025 한돈배 여자 아이스하키리그 | 퀸즈',
+    '날짜 | 상대 팀 | 퀸즈-상대 | 결과',
+    '',
+    '2025.06.18 | 헤라 B | 1-4 | 패',
+    '2025.06.20 | 워리어케인스 | 2-3 | 패',
+    '2025.07.05 | 큐피스 | 3-3 | 승부치기 패',
+    '',
+    '2025 하남 아이스박스 레이디스컵 3대3 | 블랙핑크',
+    '날짜 | 상대 팀 | 블랙핑크-상대 | 결과',
+    '',
+    '2025.09.11 | 로켓걸스 | 1-4 | 패',
+    '2025.10.30 | 볼트 | 1-4 | 패',
+    '2025.11.11 | 웨스트켈베로스 | 4-14 | 패',
+    '',
+    '블랙핑크 최종 순위는 6위(5전 5패).',
+  ].join('\n');
+
+  it('제목줄(대회 | 팀)의 팀으로, 머리줄은 건너뛰고, 줄마다 날짜·상대·점수·결과를 읽는다', () => {
+    const result = parseRecordText(table, { teams: all, existing: [], today: '2026-12-01', fallbackTeam: 'undecided' });
+    expect(result.inputs.map((input) => (input.kind === 'match' ? [input.date, input.teamId, input.opponentName, input.myScore, input.opponentScore, input.memo] : input.kind))).toEqual([
+      ['2025-06-18', 'qu', '헤라 B', 1, 4, '한돈배 여자 아이스하키리그'],
+      ['2025-06-20', 'qu', '워리어케인스', 2, 3, '한돈배 여자 아이스하키리그'],
+      ['2025-07-05', 'qu', '큐피스', 3, 3, '한돈배 여자 아이스하키리그 승부치기 패'],
+      ['2025-09-11', 'bp', '로켓걸스', 1, 4, '하남 아이스박스 레이디스컵 3대3'],
+      // 볼트가 내 팀으로 등록돼 있어도 블랙핑크 표에서는 상대 팀
+      ['2025-10-30', 'bp', '볼트', 1, 4, '하남 아이스박스 레이디스컵 3대3'],
+      ['2025-11-11', 'bp', '웨스트켈베로스', 4, 14, '하남 아이스박스 레이디스컵 3대3'],
+    ]);
+    expect(result.inputs.every((input) => input.totalMinutes === 60)).toBe(true);
+    // 날짜 없는 설명 줄은 못 읽은 줄로만 남는다
+    expect(result.rows.filter((row) => row.status === 'error').map((row) => row.text)).toEqual(['블랙핑크 최종 순위는 6위(5전 5패).']);
+  });
+
+  it('그날 이미 경기가 있으면 새로 넣지 않고 그 경기에 점수·상대를 넣는다 (시간·메모는 그대로, 팀 미정이면 그 팀으로)', () => {
+    const existing = [
+      match('m1', '2025-06-18', 'qu', { memo: '한돈배', totalMinutes: 90 }),
+      match('m2', '2025-09-11', 'un'),
+      { id: 't1', kind: 'training', date: '2025-10-30', teamId: 'un', totalMinutes: 120, memo: '하키', skillMinutes: {}, createdAt: stamp, updatedAt: stamp } as HockeyRecord,
+      match('m3', '2025-06-20', 'qu', { opponentName: '워리어케인스', myScore: 2, opponentScore: 3, memo: '한돈배 여자 아이스하키리그' }),
+    ];
+    const result = parseRecordText(table, { teams: all, existing, today: '2026-12-01', fallbackTeam: 'undecided' });
+    const updates = result.rows.flatMap((row) => (row.status === 'ready' && row.update ? [[row.update.recordId, row.input]] : []));
+    expect(updates).toEqual([
+      ['m1', { kind: 'match', date: '2025-06-18', teamId: 'qu', totalMinutes: 90, memo: '한돈배 여자 아이스하키리그', opponentName: '헤라 B', myScore: 1, opponentScore: 4 }],
+      ['m2', { kind: 'match', date: '2025-09-11', teamId: 'bp', totalMinutes: 60, memo: '하남 아이스박스 레이디스컵 3대3', opponentName: '로켓걸스', myScore: 1, opponentScore: 4 }],
+      // 경기가 없는 날의 팀 미정 기록 하나는 이 경기로
+      ['t1', { kind: 'match', date: '2025-10-30', teamId: 'bp', totalMinutes: 120, memo: '하키 하남 아이스박스 레이디스컵 3대3', opponentName: '볼트', myScore: 1, opponentScore: 4 }],
+    ]);
+    // 이미 같은 점수가 있으면 건너뛴다
+    expect(result.rows.find((row) => row.text.startsWith('2025.06.20'))).toMatchObject({ status: 'skipped' });
+    expect(result.inputs.map((input) => input.date)).toEqual(['2025-07-05', '2025-11-11']);
+    expect(result.readyCount).toBe(5);
+  });
+
+  it('여러 모양으로 적어도 경기·점수로 읽는다 (띄어쓰기·콜론·하이픈·대·vs·결과 말·줄임말)', () => {
+    const lines = [
+      '2025.06.18 퀸즈 헤라B 1-4 패',
+      '2025/6/20 퀸즈 워리어케인스 2:3',
+      '2025.6.22 퀸즈 vs ZETS 1 대 2',
+      '25.06.23 퀸즈 화이트샤크스B 0 - 6 패',
+      '2025-07-05 퀸즈 큐피스 3:3 승부치기 패',
+      '2025.9.11 블핑 로켓걸스 1-4',
+      '2025.09.25 블랙핑크 와이번즈걸스1:4',
+      '2025.10.30 불핑 경기 볼트 1-4',
+      '2025/11/11 블랙핑크 4:14 웨스트켈베로스',
+      '2025.11.18 블랙핑크 걸크러쉬 2-12 패배',
+      '2025.11.20 블랙핑크 훈련 7-9시',
+      '2025.11.21 블랙핑크 10:15',
+      '2025.11.22 블랙핑크 스탑 3:2',
+    ];
+    const result = parseRecordText(lines.join('\n'), { teams: all, existing: [], today: '2026-12-01', fallbackTeam: 'undecided' });
+    expect(result.inputs.map((input) => (input.kind === 'match' ? [input.teamId, input.opponentName, input.myScore, input.opponentScore, input.memo] : [input.teamId, 'training']))).toEqual([
+      ['qu', '헤라B', 1, 4, ''],
+      ['qu', '워리어케인스', 2, 3, ''],
+      ['qu', 'ZETS', 1, 2, ''],
+      ['qu', '화이트샤크스B', 0, 6, ''],
+      ['qu', '큐피스', 3, 3, '승부치기 패'],
+      ['bp', '로켓걸스', 1, 4, ''],
+      ['bp', '와이번즈걸즈', 1, 4, ''],
+      ['bp', '볼트', 1, 4, ''],
+      ['bp', '웨스트켈베로스', 4, 14, ''],
+      ['bp', '걸크러쉬', 2, 12, ''],
+      // 시간 범위·시각·훈련 항목은 경기가 아니다
+      ['bp', 'training'],
+      ['bp', 'training'],
+      ['bp', 'training'],
     ]);
   });
 });
