@@ -409,6 +409,17 @@ function tableRowToLine(
   if (cells.length < 2) return null;
   const dateIndex = cells.findIndex((cell) => findDate(cell, null, today) !== null && !SCORE_CELL.test(cell));
   if (dateIndex < 0) return null;
+  // 한 칸에 '블랙핑크 11-5 블루베어스'처럼 팀·점수·상대를 같이 적었으면 그 칸을 그대로 읽는다
+  const inner = cells.findIndex((cell, index) => index !== dateIndex && !SCORE_CELL.test(cell) && SCORE.test(cell));
+  if (inner >= 0) {
+    const cell = cells[inner] as string;
+    const named = teamPatterns.some(({ pattern }) => pattern.test(cell));
+    const rest = cells.filter((_, index) => index !== dateIndex && index !== inner);
+    const result = rest.filter((item) => RESULT_CELL.test(item));
+    const others = rest.filter((item) => !RESULT_CELL.test(item));
+    const body = [cells[dateIndex], named ? '' : contextTeam?.name, '경기', cell, ...result].filter(Boolean).join(' ');
+    return { body, note: others.join(' '), usedContext: !named && contextTeam !== null };
+  }
   let team = '';
   let opponent = '';
   let score = '';
