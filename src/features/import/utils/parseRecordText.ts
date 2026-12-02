@@ -97,8 +97,14 @@ export interface ImportOptions {
   fallbackTeam?: Team | 'undecided' | null;
   /** 등록되지 않은 팀 이름: 새 팀으로 만들기(기본) 또는 팀 미정으로 */
   unknownTeams?: 'create' | 'undecided';
-  /** 경기가 없는 날 팀 미정 기록 하나를 이 경기로 바꿀지 (기본 예. 캘린더 자동 연결은 아니오) */
-  convertUndecided?: boolean;
+  /**
+   * 점수가 적힌 경기 줄은 그날 이미 있는 경기에 점수만 넣고, 그날 경기가 없으면 넣지 않는다 (기록 입력 화면에서 켠다).
+   * 경기 일정을 먼저 적고 점수는 나중에 넣으니, 경기 일정이 없는 날의 점수는 내가 나가지 않은 경기다.
+   * 캘린더에서 가져온 줄(scheduleLines)은 캘린더 일정이 곧 경기 일정이라 그대로 넣는다.
+   */
+  scoreNeedsMatch?: boolean;
+  /** 캘린더에서 가져온 줄 (경기 일정이라 점수가 있어도 새 경기로 넣는다) */
+  scheduleLines?: ReadonlySet<string>;
 }
 
 /** 새로 만드는 팀의 기본 시간 */
@@ -724,17 +730,12 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
     const extra = [fromContext ? context?.memo : '', table?.note ?? ''].filter(Boolean);
     if (extra.length > 0) input = { ...input, memo: [...extra, input.memo].filter(Boolean).join(' ').slice(0, DATA_LIMITS.memo) };
 
-    // 그날 이미 경기가 있으면(하루에 경기는 한 번) 새로 넣지 않고 그 경기에 점수·상대를 넣는다.
-    // 경기가 없고 그날 팀 미정 기록이 하나뿐이면 그 기록을 이 경기로 바꾼다
+    // 그날 이미 경기가 있으면(하루에 경기는 한 번) 새로 넣지 않고 그 경기에 점수·상대를 넣는다
+    // (같은 팀 경기, 없으면 그날 하나뿐인 팀 미정 경기)
     if (input.kind === 'match' && !doubtful && (input.myScore !== null || input.opponentName !== UNKNOWN_OPPONENT)) {
       const sameDay = options.existing.filter((record) => record.date === input.date && !updated.has(record.id));
       const matches = sameDay.filter((record) => record.kind === 'match');
-      const target =
-        matches.find((record) => record.teamId === input.teamId) ??
-        (matches.length === 1 && undecidedIds.has((matches[0] as HockeyRecord).teamId) ? matches[0] : undefined) ??
-        (options.convertUndecided !== false && matches.length === 0 && sameDay.filter((record) => undecidedIds.has(record.teamId)).length === 1
-          ? sameDay.find((record) => undecidedIds.has(record.teamId))
-          : undefined);
+      const target = matches.find((record) => record.teamId === input.teamId) ?? (matches.length === 1 && undecidedIds.has((matches[0] as HockeyRecord).teamId) ? matches[0] : undefined);
       if (target) {
         updated.add(target.id);
         const merged = mergeMatch(target, input, undecidedIds);
@@ -749,6 +750,13 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
         rows.push({ status: 'ready', line, text: raw, input: merged, team: mergedTeam, note, doubtful, title, update: { recordId: target.id, before: target } });
         continue;
       }
+    }
+
+    // 점수만 나중에 넣는 줄인데 그날 경기 일정이 없으면: 나가지 않은 경기라 넣지 않는다
+    // (미리보기에서 '경기'를 누르면 그래도 넣을 수 있다)
+    if (options.scoreNeedsMatch === true && !options.scheduleLines?.has(original) && input.kind === 'match' && input.myScore !== null && !doubtful) {
+      rows.push({ status: 'skipped', line, text: raw, reason: '그날 경기 일정이 없어요', input, team, doubtful, title });
+      continue;
     }
 
     // 앱에 있는 같은 날·팀·종류 기록과 하나씩 짝짓는다: 남은 기록이 있으면 겹치는 줄, 없으면 새 기록

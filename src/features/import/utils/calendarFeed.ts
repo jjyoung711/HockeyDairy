@@ -317,7 +317,8 @@ export function planFeedSync(
   // 캘린더와 이어진 기록은 그 일정의 것이라, 겹침은 이어지지 않은 기록(손으로 쓴 기록·복원으로 넣은 기록)과만 본다
   const linkedIds = new Set(Object.values(events).flatMap((event) => (event.recordId ? [event.recordId] : [])));
   const unlinked = data.records.filter((record) => !linkedIds.has(record.id));
-  const options = { teams: data.teams, today, fallbackTeam: 'undecided' as const, unknownTeams: 'create' as const, convertUndecided: false };
+  // 캘린더 일정이 곧 경기 일정이라, 점수가 적힌 경기도 그대로 넣는다
+  const options = { teams: data.teams, today, fallbackTeam: 'undecided' as const, unknownTeams: 'create' as const, scoreNeedsMatch: false };
   const parsed = parseRecordText(fresh.map((row) => row.line).join('\n'), { ...options, existing: unlinked });
   const addKeys: string[] = [];
   const updates: FeedUpdate[] = [];
@@ -438,7 +439,7 @@ export function missedRecordInput(item: MissedEvent, kind: 'training' | 'match',
   const trainingMinutes = undecided ? (item.minutes ?? team.defaultMinutes) : team.defaultMinutes;
   const [y, m, d] = item.date.split('-').map(Number);
   // 제목을 그대로 읽어 상대 팀·점수·훈련 항목을 가져온다 (못 읽으면 제목을 메모로)
-  const read = parseRecordText(`${y}/${m}/${d} ${item.title}`, { teams: data.teams, existing: [], today: item.date, fallbackTeam: team, unknownTeams: 'undecided' });
+  const read = parseRecordText(`${y}/${m}/${d} ${item.title}`, { teams: data.teams, existing: [], today: item.date, fallbackTeam: team, unknownTeams: 'undecided', scoreNeedsMatch: false });
   const row = read.rows[0];
   let input: RecordInput;
   if (row && row.status === 'ready') input = convertInput({ ...row.input, teamId: team.id }, kind, team.defaultMinutes);

@@ -2,7 +2,9 @@ import { expect, test } from '@playwright/test';
 import { appData, expectPath, game, readData, seed, training } from './helpers';
 
 test('기록 입력: 붙여 넣으면 줄마다 읽어 미리 보여주고, 처음 보는 팀은 새 팀으로 만들어 한 번에 넣는다', async ({ page }) => {
-  await seed(page, appData([training('2025-03-01', 'team-a', 90)]));
+  // 3/8에는 점수 없는 경기 일정이 있다 (점수는 나중에 넣는다)
+  const scheduled = { ...game('2025-03-08', 'team-a', '상대 미정', 0, 0), myScore: null, opponentScore: null };
+  await seed(page, appData([training('2025-03-01', 'team-a', 90), scheduled]));
   await page.goto('/calendar?month=2026-11');
   await page.getByRole('button', { name: '설정' }).click();
   await page.getByRole('button', { name: /기록 입력/ }).click();
@@ -41,6 +43,7 @@ test('기록 입력: 붙여 넣으면 줄마다 읽어 미리 보여주고, 처�
   await expect(preview.locator('[data-line="1"]')).toContainText('이미 달력에 있어요');
   await expect(preview.locator('[data-line="3"]')).toContainText('승 3:2');
   await expect(preview.locator('[data-line="3"]')).toContainText('vs 레드윙즈');
+  await expect(preview.locator('[data-line="3"]')).toContainText('점수 추가');
   await expect(preview.locator('[data-line="2"]')).toContainText('스탑 · 슈팅');
 
   await expect(preview).toContainText('2025~2026년');
@@ -50,14 +53,15 @@ test('기록 입력: 붙여 넣으면 줄마다 읽어 미리 보여주고, 처�
 
   // 가장 최근 기록의 달로 이동
   await expectPath(page, '/calendar?month=2026-11');
-  await expect(page.getByText('기록 5개를 넣었어요 · 새 팀 1개')).toBeVisible();
+  await expect(page.getByText('기록 4개를 넣었어요 · 경기 1개에 점수를 넣었어요 · 새 팀 1개')).toBeVisible();
   const data = await readData(page);
   expect(data.records).toHaveLength(6);
   const queens = data.teams.find((team) => team.name === '퀸즈');
   expect(queens).toMatchObject({ icon: 'crown', active: true });
-  expect(data.records.slice(1)).toEqual([
+  // 3/8 경기 일정에 점수·상대가 들어가고, 나머지는 새 기록
+  expect(data.records[1]).toEqual(expect.objectContaining({ kind: 'match', date: '2025-03-08', teamId: 'team-a', opponentName: '레드윙즈', myScore: 3, opponentScore: 2, memo: '첫 승' }));
+  expect(data.records.slice(2)).toEqual([
     expect.objectContaining({ kind: 'training', date: '2025-03-04', teamId: 'team-b', totalMinutes: 60, skillMinutes: { stop: 0, shooting: 0 } }),
-    expect.objectContaining({ kind: 'match', date: '2025-03-08', teamId: 'team-a', opponentName: '레드윙즈', myScore: 3, opponentScore: 2, memo: '첫 승' }),
     expect.objectContaining({ kind: 'training', date: '2025-03-09', teamId: queens?.id }),
     expect.objectContaining({ kind: 'training', date: '2025-03-15', teamId: 'team-a', totalMinutes: 90, memo: '위주', skillMinutes: { skating: 0 } }),
     expect.objectContaining({ kind: 'training', date: '2026-11-01', teamId: 'team-a' }),
@@ -175,25 +179,24 @@ test('점수·상대 팀을 몰라도 경기를 복원한다 (시간 없으면 1
   ]);
 });
 
-test('경기 기록 표를 붙여 넣으면, 그날 이미 있는 경기에는 점수·상대를 넣고 없는 날은 새 경기로 넣는다', async ({ page }) => {
+test('경기 기록 표를 붙여 넣으면, 그날 이미 있는 경기에만 점수·상대를 넣고 경기 일정이 없는 날은 넣지 않는다', async ({ page }) => {
   await seed(page, appData([game('2025-09-11', 'team-a', '상대 미정', 0, 0)].map((record) => ({ ...record, myScore: null, opponentScore: null, memo: '레이디스컵' }))));
   await page.goto('/settings/import');
   await page.locator('#import-text').fill(
     ['2025 하남 아이스박스 레이디스컵 3대3 | 블랙핑크', '날짜 | 상대 팀 | 블랙핑크-상대 | 결과', '', '2025.09.11 | 로켓걸스 | 1-4 | 패', '2025.09.25 | 와이번즈걸스 | 1-4 | 패'].join('\n'),
   );
   const preview = page.getByTestId('import-preview');
-  await expect(page.getByTestId('import-ready-count')).toHaveText('2');
+  await expect(page.getByTestId('import-ready-count')).toHaveText('1');
   const update = preview.locator('[data-status="ready"]').filter({ hasText: '점수 추가' });
   await expect(update).toHaveCount(1);
   await expect(update).toContainText('로켓걸스');
-  await page.getByRole('button', { name: '기록 2개 넣기' }).click();
-  await expect(page.getByText('기록 1개를 넣었어요 · 경기 1개에 점수를 넣었어요')).toBeVisible();
+  // 경기 일정이 없던 날은 나가지 않은 경기라 빠진다
+  await expect(preview.getByTestId('review-already')).toContainText('그날 경기 일정이 없어요');
+  await page.getByRole('button', { name: '기록 1개 넣기' }).click();
+  await expect(page.getByText('경기 1개에 점수를 넣었어요')).toBeVisible();
   const data = await readData(page);
-  expect(data.records.map((record) => [record.date, record.kind, record.opponentName, record.myScore, record.opponentScore])).toEqual([
-    ['2025-09-11', 'match', '로켓걸스', 1, 4],
-    ['2025-09-25', 'match', '와이번즈걸즈', 1, 4],
-  ]);
-  // 되돌리면 새 경기는 빠지고, 점수를 넣은 경기는 원래대로
+  expect(data.records.map((record) => [record.date, record.kind, record.opponentName, record.myScore, record.opponentScore])).toEqual([['2025-09-11', 'match', '로켓걸스', 1, 4]]);
+  // 되돌리면 원래대로
   await page.getByRole('button', { name: '되돌리기' }).click();
   await expect(page.getByText('넣은 기록을 되돌렸어요')).toBeVisible();
   const undone = await readData(page);

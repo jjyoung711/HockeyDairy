@@ -24,7 +24,7 @@ import {
 import { MissedEventList } from '../features/import/components/MissedEventList';
 import { UndecidedTeamMove } from '../features/import/components/UndecidedTeamMove';
 import type { TeamId } from '../domain/types';
-import { writeImportDraft } from '../features/import/utils/importDraft';
+import { addScheduleLines, writeImportDraft } from '../features/import/utils/importDraft';
 import { useCalendarFeedSync } from '../features/import/useCalendarFeedSync';
 import '../features/import/calendar-sync.css';
 import { routeBuilders } from '../routing/routeBuilders';
@@ -161,6 +161,7 @@ export function CalendarSyncPage() {
     setAddress('');
     if (reviewPast) {
       writeImportDraft(plan.freshLines.join('\n'));
+      addScheduleLines(plan.freshLines);
       toast.show('연결했어요. 지난 일정을 확인하고 넣어 주세요.');
       navigate(routeBuilders.importRecords());
       return;
@@ -187,6 +188,7 @@ export function CalendarSyncPage() {
         return;
       }
       writeImportDraft(lines.join('\n'));
+      addScheduleLines(lines);
       navigate(routeBuilders.importRecords());
     } catch (failure) {
       toast.show(failure instanceof Error ? failure.message : '캘린더를 받아 오지 못했어요.', { tone: 'error' });

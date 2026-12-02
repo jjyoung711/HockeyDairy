@@ -13,7 +13,7 @@ import { SAMPLE_COUNTS, sampleCalendarText } from '../features/import/utils/samp
 /** Claude 링크에서만: 파일 없이 가짜 일정 100개로 해 보기 */
 const SAMPLE_ENABLED = import.meta.env.VITE_SAMPLE_DATA === 'on';
 import { decideImport, type ImportChoice } from '../features/import/utils/importDecisions';
-import { readImportDraft, writeImportDraft } from '../features/import/utils/importDraft';
+import { addScheduleLines, readImportDraft, readScheduleLines, writeImportDraft } from '../features/import/utils/importDraft';
 import { isUndecidedTeamName, UNDECIDED_TEAM_NAME } from '../domain/teamGuess';
 import '../features/import/import.css';
 import { routeBuilders } from '../routing/routeBuilders';
@@ -35,6 +35,9 @@ export function RecordImportPage() {
   const toast = useToast();
   const [text, setText] = useState(readImportDraft);
   useEffect(() => writeImportDraft(text), [text]);
+  // 캘린더에서 가져온 줄: 경기 일정이라 점수가 있어도 새 경기로 (직접 적은 점수 줄은 그날 경기에만 넣는다)
+  const [scheduleLines, setScheduleLines] = useState<ReadonlySet<string>>(() => new Set(readScheduleLines()));
+  const markSchedule = (lines: string) => setScheduleLines(new Set(addScheduleLines(lines.split('\n'))));
   const [busy, setBusy] = useState(false);
   const [calendarNote, setCalendarNote] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -55,6 +58,7 @@ export function RecordImportPage() {
       const lines = calendarToLines(files, { teams: data.teams, today: todayDateKey() });
       setCalendarNote(noteFor(lines));
       if (lines.picked + lines.doubtful === 0) return;
+      markSchedule(lines.text);
       setText((current) => (current.trim() ? `${current.trimEnd()}\n${lines.text}` : lines.text));
     } catch (error) {
       setCalendarNote({ tone: 'error', text: error instanceof Error ? error.message : '파일을 읽지 못했어요.' });
@@ -69,6 +73,7 @@ export function RecordImportPage() {
       return;
     }
     setCalendarNote(noteFor(converted.result));
+    markSchedule(converted.result.text);
     setText(converted.text);
   };
 
@@ -80,8 +85,8 @@ export function RecordImportPage() {
   const [unknownTeams, setUnknownTeams] = useState<'create' | 'undecided'>('create');
 
   const result = useMemo(
-    () => parseRecordText(deferredText, { teams: data.teams, existing: data.records, today: todayDateKey(), fallbackTeam, unknownTeams }),
-    [deferredText, data.teams, data.records, fallbackTeam, unknownTeams],
+    () => parseRecordText(deferredText, { teams: data.teams, existing: data.records, today: todayDateKey(), fallbackTeam, unknownTeams, scheduleLines, scoreNeedsMatch: true }),
+    [deferredText, data.teams, data.records, fallbackTeam, unknownTeams, scheduleLines],
   );
   const newNamed = result.newTeams.filter((team) => !isUndecidedTeamName(team.name));
   // 줄마다 고른 것 (훈련·경기·삭제). 고르지 않은 줄은 앱이 읽은 대로
@@ -216,6 +221,7 @@ export function RecordImportPage() {
             onClick={() => {
               const lines = calendarToLines([{ name: '테스트 캘린더', text: sampleCalendarText() }], { teams: data.teams, today: todayDateKey() });
               setCalendarNote(noteFor(lines));
+              markSchedule(lines.text);
               setText(lines.text);
             }}
           >

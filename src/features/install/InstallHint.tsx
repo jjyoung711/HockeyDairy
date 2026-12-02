@@ -13,7 +13,7 @@ export function InstallHint() {
   if (!install.offer || dismissed) return null;
   return (
     <div className="install-hint" data-testid="install-hint">
-      <img src="./icons/icon-192.png" alt="" width={32} height={32} />
+      <img src="./icons/icon-192-v2.png" alt="" width={32} height={32} />
       <button
         type="button"
         className="install-hint-main"

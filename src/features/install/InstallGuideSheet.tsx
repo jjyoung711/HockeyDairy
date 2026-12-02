@@ -51,7 +51,7 @@ export function InstallGuideSheet({ onClose }: { onClose: () => void }) {
   return (
     <BottomSheet open title="홈 화면에 추가" onDismiss={onClose} testId="install-sheet">
       <div className="install-app">
-        <img src="./icons/icon-192.png" alt="" width={64} height={64} />
+        <img src="./icons/icon-192-v2.png" alt="" width={64} height={64} />
         <span>하키 일지</span>
       </div>
       {inApp ? (

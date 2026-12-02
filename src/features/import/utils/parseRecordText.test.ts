@@ -298,18 +298,26 @@ describe('경기 기록 표 붙여 넣기 · 그날 경기에 점수 넣기', ()
       { id: 't1', kind: 'training', date: '2025-10-30', teamId: 'un', totalMinutes: 120, memo: '하키', skillMinutes: {}, createdAt: stamp, updatedAt: stamp } as HockeyRecord,
       match('m3', '2025-06-20', 'qu', { opponentName: '워리어케인스', myScore: 2, opponentScore: 3, memo: '한돈배 여자 아이스하키리그' }),
     ];
-    const result = parseRecordText(table, { teams: all, existing, today: '2026-12-01', fallbackTeam: 'undecided' });
+    const result = parseRecordText(table, { teams: all, existing, today: '2026-12-01', fallbackTeam: 'undecided', scoreNeedsMatch: true });
     const updates = result.rows.flatMap((row) => (row.status === 'ready' && row.update ? [[row.update.recordId, row.input]] : []));
     expect(updates).toEqual([
       ['m1', { kind: 'match', date: '2025-06-18', teamId: 'qu', totalMinutes: 90, memo: '한돈배 여자 아이스하키리그', opponentName: '헤라 B', myScore: 1, opponentScore: 4 }],
       ['m2', { kind: 'match', date: '2025-09-11', teamId: 'bp', totalMinutes: 60, memo: '하남 아이스박스 레이디스컵 3대3', opponentName: '로켓걸스', myScore: 1, opponentScore: 4 }],
-      // 경기가 없는 날의 팀 미정 기록 하나는 이 경기로
-      ['t1', { kind: 'match', date: '2025-10-30', teamId: 'bp', totalMinutes: 120, memo: '하키 하남 아이스박스 레이디스컵 3대3', opponentName: '볼트', myScore: 1, opponentScore: 4 }],
     ]);
     // 이미 같은 점수가 있으면 건너뛴다
-    expect(result.rows.find((row) => row.text.startsWith('2025.06.20'))).toMatchObject({ status: 'skipped' });
-    expect(result.inputs.map((input) => input.date)).toEqual(['2025-07-05', '2025-11-11']);
-    expect(result.readyCount).toBe(5);
+    expect(result.rows.find((row) => row.text.startsWith('2025.06.20'))).toMatchObject({ status: 'skipped', reason: '이미 달력에 있어요' });
+    // 그날 경기 일정이 없으면(훈련만 있는 날도) 나가지 않은 경기라 넣지 않는다
+    expect(result.inputs).toEqual([]);
+    expect(result.rows.filter((row) => row.status === 'skipped' && row.reason === '그날 경기 일정이 없어요').map((row) => row.text.slice(0, 10))).toEqual(['2025.07.05', '2025.10.30', '2025.11.11']);
+    expect(result.readyCount).toBe(2);
+  });
+
+  it('캘린더에서 가져온 줄은 경기 일정이라 점수가 있어도 새 경기로 넣는다', () => {
+    const line = '2025/9/25 블랙핑크 경기 vs 와이번즈걸즈 1:4 1시간';
+    const typed = parseRecordText(line, { teams: all, existing: [], today: '2026-12-01', scoreNeedsMatch: true });
+    expect(typed.rows[0]).toMatchObject({ status: 'skipped', reason: '그날 경기 일정이 없어요' });
+    const fromCalendar = parseRecordText(line, { teams: all, existing: [], today: '2026-12-01', scoreNeedsMatch: true, scheduleLines: new Set([line]) });
+    expect(fromCalendar.inputs).toHaveLength(1);
   });
 
   it('여러 모양으로 적어도 경기·점수로 읽는다 (띄어쓰기·콜론·하이픈·대·vs·결과 말·줄임말)', () => {
