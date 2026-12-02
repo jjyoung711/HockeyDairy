@@ -186,3 +186,17 @@ describe('이전 기록 붙여 넣기', () => {
     expect(parse('2026/11/14 블랙핑크 경기 레드윙즈 1시간 30분').inputs[0]).toMatchObject({ totalMinutes: 90 });
   });
 });
+
+describe("줄여 부르는 팀 이름 ('블핑' = 블랙핑크)", () => {
+  it('블핑 줄은 블랙핑크 기록이 되고 새 팀을 만들지 않는다', () => {
+    const result = parse(['2026/11/5 블핑', '2026/11/6 블핑 훈련 1시간 30분', '2026/11/7 블핑훈련', '2026/11/8 블핑 경기 vs 트리걸스 3:1'].join('\n'));
+    expect(result.errorCount).toBe(0);
+    expect(result.newTeams).toEqual([]);
+    expect(result.inputs.map((input) => [input.date, input.teamId, input.kind])).toEqual([
+      ['2026-11-05', 'bp', 'training'],
+      ['2026-11-06', 'bp', 'training'],
+      ['2026-11-07', 'bp', 'training'],
+      ['2026-11-08', 'bp', 'match'],
+    ]);
+  });
+});

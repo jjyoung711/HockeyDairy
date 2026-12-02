@@ -5,7 +5,7 @@ import { TRAINING_SKILLS } from '../../../domain/trainingSkills';
 import { daysInMonth, isSupportedYear, pad2, type LocalDateKey } from '../../../utils/localDate';
 import { findSameName, nameKey, normalizeName } from '../../../utils/text';
 import { guessTeamInput, isUndecidedTeamName, UNDECIDED_TEAM_NAME } from '../../../domain/teamGuess';
-import { opponentDirectoryNames } from '../../../domain/teamDirectory';
+import { opponentDirectoryNames, shortNamesOf } from '../../../domain/teamDirectory';
 import { CALENDAR_HOCKEY, excludedTitle, genericOnly, SCORE_NUMBER, spaceOut } from './hockeyWords';
 
 export { SCORE_NUMBER, spaceOut } from './hockeyWords';
@@ -113,9 +113,11 @@ export function namePattern(name: string, suffix = ''): RegExp {
 const GLUED_AFTER = '훈련|경기|연습|레슨|시합|게임|vs|\\d';
 
 function buildNamePattern(name: string, suffix: string): RegExp {
-  // 이름 안의 띄어쓰기는 있어도 없어도 된다 ('블랙 핑크' = '블랙핑크')
-  const chars = [...normalizeName(name)].filter((char) => !/\s/u.test(char)).map(escapeRegExp);
-  return new RegExp(`(^|[${SEP}]|vs\\.?)(${chars.join('\\s*')})${suffix}(?=$|[${SEP}]|${GLUED_AFTER})`, 'iu');
+  // 이름 안의 띄어쓰기는 있어도 없어도 된다 ('블랙 핑크' = '블랙핑크'). 줄여 부르는 이름도 같은 팀 ('블핑' = 블랙핑크)
+  const variants = [name, ...shortNamesOf(name)].map((variant) =>
+    [...normalizeName(variant)].filter((char) => !/\s/u.test(char)).map(escapeRegExp).join('\\s*'),
+  );
+  return new RegExp(`(^|[${SEP}]|vs\\.?)(${variants.join('|')})${suffix}(?=$|[${SEP}]|${GLUED_AFTER})`, 'iu');
 }
 
 

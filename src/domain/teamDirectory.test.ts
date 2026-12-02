@@ -29,3 +29,9 @@ describe('하키팀 목록', () => {
     expect(list).toContain('트리걸스');
   });
 });
+
+describe('줄여 부르는 이름', () => {
+  it("'블핑'으로 찾아도 블랙핑크가 나온다", () => {
+    expect(searchTeamDirectory('블핑').map((team) => team.name)).toContain('블랙핑크');
+  });
+});

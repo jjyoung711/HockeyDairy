@@ -36,6 +36,16 @@ const EXTRA_ALIASES: Readonly<Record<string, readonly string[]>> = {
   '그리핀스 서울': ['그리핀스'],
 };
 
+/** 줄여 부르는 이름: 캘린더·붙여 넣기·팀 찾기에서 같은 팀으로 읽는다 ('블핑' = 블랙핑크) */
+const SHORT_NAMES: Readonly<Record<string, readonly string[]>> = {
+  '블랙핑크': ['블핑'],
+};
+
+export function shortNamesOf(name: string): readonly string[] {
+  const key = name.replace(/\s+/gu, '');
+  return SHORT_NAMES[key] ?? [];
+}
+
 /**
  * 흔한 낱말·다른 뜻이 있는 팀 이름 (볼트·소울·백호·탑건·블랙핑크·버팔로윙스…).
  * 캘린더 제목에 이 이름만 있으면 하키로 보지 않는다 (경기·훈련·점수 같은 하키 말이 같이 있어야).
@@ -130,7 +140,7 @@ export function searchTeamDirectory(query: string, limit = 40): DirectoryTeam[] 
   const second: DirectoryTeam[] = [];
   for (const team of TEAM_DIRECTORY) {
     if (startsWithTyped(team.name, query)) first.push(team);
-    else if (team.aliases.some((alias) => startsWithTyped(alias, query)) || wordStarts(team.name, query)) second.push(team);
+    else if ([...team.aliases, ...shortNamesOf(team.name)].some((alias) => startsWithTyped(alias, query)) || wordStarts(team.name, query)) second.push(team);
   }
   const byName = (a: DirectoryTeam, b: DirectoryTeam) => a.name.localeCompare(b.name, 'ko');
   return [...first.sort(byName), ...second.sort(byName)].slice(0, limit);
