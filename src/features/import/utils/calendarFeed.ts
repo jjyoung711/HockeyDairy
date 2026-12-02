@@ -22,8 +22,10 @@ export const CALENDAR_PROXY = import.meta.env.VITE_CALENDAR_PROXY ?? '';
 export const CALENDAR_FEED_ENABLED = CALENDAR_PROXY !== '';
 
 const STORAGE_KEY = 'hockey-journal:calendar-feed';
-/** 앱을 자주 열어도 이 간격보다 자주 받아 오지 않는다 */
-export const FEED_SYNC_INTERVAL_MS = 10 * 60 * 1000;
+/** 앱으로 돌아올 때는 이 간격보다 자주 받아 오지 않는다 (앱을 새로 열 때는 늘 받아 온다) */
+export const FEED_SYNC_INTERVAL_MS = 60 * 1000;
+/** 앱을 켜 둔 동안 다시 받아 오는 간격 */
+export const FEED_POLL_MS = 5 * 60 * 1000;
 const MAX_SEEN = 5000;
 
 export interface CalendarFeed {

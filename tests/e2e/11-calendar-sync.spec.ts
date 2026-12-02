@@ -199,3 +199,18 @@ test('팀 미정 기록을 팀 이름 하나로 한 번에 바꾼다 (등록한 
   expect(data.records.map((record) => record.teamId)).toEqual(['team-a', 'team-a', 'team-a']);
   expect(data.teams.map((team) => team.name)).not.toContain('팀 미정');
 });
+
+test('앱을 열면 바로 전에 확인했어도 캘린더를 다시 보고, 오늘 적은 하키 일정이 들어온다', async ({ page }) => {
+  await seed(page, appData([]));
+  // 방금(1분 안에) 확인한 상태
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'hockey-journal:calendar-feed',
+      JSON.stringify({ url: 'https://calendar.google.com/calendar/ical/a/private-b/basic.ics', seen: [], events: {}, lastSync: new Date().toISOString(), lastAttempt: new Date().toISOString(), lastError: null }),
+    ),
+  );
+  await serveCalendar(page, () => ics([['20261127', '블랙핑크 훈련']]));
+  await page.goto('/calendar?month=2026-11');
+  await expect(page.getByText('캘린더에서 기록 1개를 가져왔어요')).toBeVisible();
+  await expect(page.locator('[data-date="2026-11-27"] .cal-chip')).toHaveCount(1);
+});

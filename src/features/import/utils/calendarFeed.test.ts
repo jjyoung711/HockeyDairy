@@ -281,11 +281,11 @@ describe('캘린더 자동 연결', () => {
     expect(staleFeedRecords({ events }, { teams, records }).map((record) => record.id)).toEqual(['church-1', 'church-2']);
   });
 
-  it('10분이 지나야 다시 받아 온다', () => {
+  it('앱으로 돌아올 때는 1분이 지나야 다시 받아 온다', () => {
     const now = Date.parse('2026-11-30T12:00:00Z');
     const feed = (lastAttempt: string | null): CalendarFeed => ({ url: 'x', seen: [], events: {}, lastSync: null, lastAttempt, lastError: null });
     expect(feedDue(feed(null), now)).toBe(true);
-    expect(feedDue(feed('2026-11-30T11:55:00Z'), now)).toBe(false);
-    expect(feedDue(feed('2026-11-30T11:49:00Z'), now)).toBe(true);
+    expect(feedDue(feed('2026-11-30T11:59:30Z'), now)).toBe(false);
+    expect(feedDue(feed('2026-11-30T11:58:59Z'), now)).toBe(true);
   });
 });

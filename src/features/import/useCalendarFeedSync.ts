@@ -4,12 +4,14 @@ import { useToast } from '../../components/ui/Toast';
 import { useHockeyData } from '../../state/useHockeyData';
 import { todayDateKey } from '../../utils/localDate';
 import { routeBuilders } from '../../routing/routeBuilders';
-import { CALENDAR_FEED_ENABLED, feedDue, fetchFeedText, planFeedSync, readFeed, staleFeedRecords, writeFeed } from './utils/calendarFeed';
+import { CALENDAR_FEED_ENABLED, FEED_POLL_MS, feedDue, fetchFeedText, planFeedSync, readFeed, staleFeedRecords, writeFeed } from './utils/calendarFeed';
 
 export type FeedSyncOutcome = { ok: true; added: number; fixed: number; teams: number } | { ok: false; error: string } | { ok: true; skipped: true };
 
 /** 여러 화면에서 불러도 한 번에 하나만 받아 온다 */
 let running = false;
+/** 앱을 연 뒤 처음 한 번은 간격과 상관없이 바로 받아 온다 */
+let openedSync = false;
 /** 하키 아닌 기록 정리·빠진 일정 알림은 앱을 열 때 한 번만 */
 let staleNoticeShown = false;
 let missedNoticeShown = false;
@@ -128,14 +130,32 @@ export function useCalendarFeedSync(options: { auto: boolean }) {
     [actions, toast, navigate],
   );
 
+  // 앱을 열면 바로, 앱으로 돌아오면(1분 넘게 지났으면) 다시, 켜 둔 동안은 5분마다 캘린더를 본다.
+  // (캘린더에 적은 지난·오늘 하키 일정이 따로 누르지 않아도 들어온다)
   useEffect(() => {
     if (!options.auto || !CALENDAR_FEED_ENABLED) return;
-    void syncNow(false);
+    const first = !openedSync;
+    openedSync = true;
+    void syncNow(first);
     const onVisible = () => {
       if (document.visibilityState === 'visible') void syncNow(false);
     };
+    const onShow = (event: PageTransitionEvent) => {
+      // 뒤로 가기 저장본에서 되살아난 경우(아이폰 홈 화면 앱)
+      if (event.persisted) void syncNow(false);
+    };
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void syncNow(false);
+    }, FEED_POLL_MS);
     document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    window.addEventListener('pageshow', onShow);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+      window.removeEventListener('pageshow', onShow);
+    };
   }, [options.auto, syncNow]);
 
   return syncNow;
