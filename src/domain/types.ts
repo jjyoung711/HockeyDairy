@@ -74,6 +74,10 @@ export interface MatchRecord extends RecordBase {
   /** 점수는 선택: 둘 다 있거나 둘 다 null (모르면 비워 둔다) */
   myScore: number | null;
   opponentScore: number | null;
+  /** 내가 넣은 골 수 (없으면 0) */
+  myGoals?: number;
+  /** 내가 받은 페널티 수 (없으면 0) */
+  myPenalties?: number;
 }
 
 /** 판별 유니온: kind에 따라 허용되는 필드가 정해진다. 승패·미분류 시간은 저장하지 않고 계산한다. */
@@ -114,6 +118,10 @@ export interface MatchRecordInput extends RecordInputBase {
   /** 점수는 선택: 둘 다 있거나 둘 다 null (모르면 비워 둔다) */
   myScore: number | null;
   opponentScore: number | null;
+  /** 내가 넣은 골 수 (없으면 0) */
+  myGoals?: number;
+  /** 내가 받은 페널티 수 (없으면 0) */
+  myPenalties?: number;
 }
 
 /** 폼이 저장을 요청할 때 넘기는 값. 선택한 종류의 필드만 담는다. */

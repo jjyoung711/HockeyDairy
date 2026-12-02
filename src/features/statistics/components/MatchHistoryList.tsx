@@ -45,6 +45,9 @@ export function MatchHistoryList({ rows, onSelect }: MatchHistoryListProps) {
                   <TeamIcon icon={row.teamIcon} color={row.teamColor} size={14} />
                   {row.teamName} <em>vs</em> {row.opponentName}
                 </span>
+                {row.myGoals || row.myPenalties ? (
+                  <span className="history-personal">{[row.myGoals ? `골 ${row.myGoals}` : '', row.myPenalties ? `페널티 ${row.myPenalties}` : ''].filter(Boolean).join(' · ')}</span>
+                ) : null}
               </span>
               <span className="history-score">
                 {row.result ? (

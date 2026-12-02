@@ -134,3 +134,17 @@ describe('팀 미정 한 번에 옮기기', () => {
     expect(result.data.records.filter((record) => record.teamId === result.value.team.id)).toHaveLength(2);
   });
 });
+
+describe('경기 기록의 나의 골·페널티', () => {
+  it('골·페널티를 저장하고, 0이면 남기지 않고, 이상한 값은 받지 않는다', async () => {
+    const { parseAppData } = await import('../domain/appDataSchema');
+    const t = '2026-01-01T00:00:00.000Z';
+    const base = { schemaVersion: 1, onboarded: true, user: { name: '정지영' }, teams: [{ id: 'a', name: '블랙핑크', color: '#ee7fac', icon: 'heart', defaultMinutes: 80, active: true, createdAt: t }] };
+    const game = { id: 'g', kind: 'match', date: '2026-03-01', teamId: 'a', totalMinutes: 60, memo: '', opponentName: '트리걸스', myScore: 3, opponentScore: 1, createdAt: t, updatedAt: t };
+    const ok = parseAppData({ ...base, records: [{ ...game, myGoals: 2, myPenalties: 0 }] });
+    expect(ok.ok && ok.value.records[0]).toMatchObject({ myGoals: 2 });
+    expect(ok.ok && 'myPenalties' in (ok.value.records[0] as object)).toBe(false);
+    expect(parseAppData({ ...base, records: [{ ...game, myGoals: -1 }] }).ok).toBe(false);
+    expect(parseAppData({ ...base, records: [{ id: 't', kind: 'training', date: '2026-03-01', teamId: 'a', totalMinutes: 60, memo: '', skillMinutes: {}, myGoals: 1, createdAt: t, updatedAt: t }] }).ok).toBe(false);
+  });
+});

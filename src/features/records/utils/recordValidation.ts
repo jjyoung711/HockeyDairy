@@ -1,3 +1,4 @@
+import { personalFields } from '../../../domain/appDataSchema';
 import { UNKNOWN_OPPONENT } from '../../../domain/recordKinds';
 import type { RecordInput } from '../../../domain/types';
 import { DATA_LIMITS } from '../../../domain/appDataSchema';
@@ -67,7 +68,7 @@ export function validateRecordDraft(draft: RecordDraft, context: RecordValidatio
   const opponentName = normalizeName(draft.opponentName) ? (findSameName(context.knownOpponents, draft.opponentName) ?? normalizeName(draft.opponentName)) : UNKNOWN_OPPONENT;
   const myScore = draft.myScore;
   const opponentScore = draft.opponentScore;
-  return { ok: true, errors, input: { ...base, kind: 'match', opponentName, myScore, opponentScore } };
+  return { ok: true, errors, input: { ...base, kind: 'match', opponentName, myScore, opponentScore, ...personalFields(draft.myGoals, draft.myPenalties) } };
 }
 
 export function firstErrorField(errors: RecordFieldErrors): RecordFieldKey | null {

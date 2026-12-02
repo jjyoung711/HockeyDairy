@@ -89,10 +89,33 @@ export interface MatchHistoryRow {
   result: MatchResult | null;
   minutes: number;
   createdAt: string;
+  myGoals: number;
+  myPenalties: number;
+}
+
+/** 나의 기록: 경기에서 내가 넣은 골·받은 페널티 */
+export interface PersonalTotals {
+  goals: number;
+  penalties: number;
+  /** 골을 넣은 경기 수 */
+  scoringGames: number;
+}
+
+export function computePersonal(games: readonly { myGoals?: number; myPenalties?: number }[]): PersonalTotals {
+  let goals = 0;
+  let penalties = 0;
+  let scoringGames = 0;
+  for (const game of games) {
+    goals += game.myGoals ?? 0;
+    penalties += game.myPenalties ?? 0;
+    if ((game.myGoals ?? 0) > 0) scoringGames += 1;
+  }
+  return { goals, penalties, scoringGames };
 }
 
 export interface MatchStatisticsResult {
   overview: ResultCounts;
+  personal: PersonalTotals;
   opponents: OpponentRow[];
   history: MatchHistoryRow[];
 }
@@ -223,6 +246,9 @@ export interface LifetimeResult {
   trainingMinutes: number;
   gameMinutes: number;
   activeDays: number;
+  /** 지금까지 내가 넣은 골·받은 페널티 */
+  goals: number;
+  penalties: number;
 }
 
 /** 지금까지 전체: 첫 기록부터 몇 년 몇 개월, 총 몇 회·몇 시간 (모든 연도·팀) */
@@ -261,6 +287,10 @@ export function computeLifetime(records: readonly HockeyRecord[], today: LocalDa
     trainingMinutes,
     gameMinutes,
     activeDays: days.size,
+    ...(() => {
+      const totals = computePersonal(records.filter(isMatchRecord));
+      return { goals: totals.goals, penalties: totals.penalties };
+    })(),
   };
 }
 
@@ -330,6 +360,8 @@ export function buildMatchHistory(games: readonly MatchRecord[], teamsById: Read
       result: getMatchResultOrNull(game.myScore, game.opponentScore),
       minutes: game.totalMinutes,
       createdAt: game.createdAt,
+      myGoals: game.myGoals ?? 0,
+      myPenalties: game.myPenalties ?? 0,
     };
   });
 }
@@ -363,6 +395,7 @@ export function aggregateStatistics({ records, teams, year, matchTeam }: Statist
     skills: computeSkillTimes(yearRecords),
     match: {
       overview: computeResultCounts(games),
+      personal: computePersonal(games),
       opponents: computeOpponentStats(games),
       history,
     },

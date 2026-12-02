@@ -18,6 +18,31 @@ interface MatchFieldsProps {
   onOpponentNameChange: (name: string) => void;
   onMyScoreChange: (score: number | null) => void;
   onOpponentScoreChange: (score: number | null) => void;
+  /** 내가 넣은 골·받은 페널티 */
+  myGoals: number;
+  myPenalties: number;
+  onMyGoalsChange: (value: number) => void;
+  onMyPenaltiesChange: (value: number) => void;
+}
+
+/** − 숫자 + (0~99) */
+function Counter({ id, label, value, onChange }: { id: string; label: string; value: number; onChange: (value: number) => void }) {
+  return (
+    <div className="personal-counter" id={id} role="group" aria-label={label}>
+      <span className="personal-label">{label}</span>
+      <span className="personal-steps">
+        <button type="button" className="score-step" aria-label={`${label} 하나 빼기`} disabled={value <= 0} onClick={() => onChange(Math.max(0, value - 1))}>
+          −
+        </button>
+        <b className="personal-value" aria-live="polite" data-testid={`${id}-value`}>
+          {value}
+        </b>
+        <button type="button" className="score-step" aria-label={`${label} 하나 더하기`} disabled={value >= 99} onClick={() => onChange(Math.min(99, value + 1))}>
+          +
+        </button>
+      </span>
+    </div>
+  );
 }
 
 /** 상대 팀·점수·결과 입력만 처리한다. */
@@ -95,6 +120,15 @@ export function MatchFields(props: MatchFieldsProps) {
             {errors.score}
           </p>
         ) : null}
+      </div>
+
+      {/* 나의 기록: 내가 넣은 골, 내가 받은 페널티 */}
+      <div className="field" id="record-field-personal">
+        <span className="field-label">나의 기록</span>
+        <div className="personal-row">
+          <Counter id="record-my-goals" label="골" value={props.myGoals} onChange={props.onMyGoalsChange} />
+          <Counter id="record-my-penalties" label="페널티" value={props.myPenalties} onChange={props.onMyPenaltiesChange} />
+        </div>
       </div>
     </>
   );

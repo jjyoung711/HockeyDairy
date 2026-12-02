@@ -42,6 +42,14 @@ export function LifetimeStats({ lifetime }: { lifetime: LifetimeResult }) {
             {lifetime.gameCount.toLocaleString('ko-KR')}회 <small>{formatHoursMinutes(lifetime.gameMinutes)}</small>
           </dd>
         </div>
+        <div>
+          <dt>나의 골</dt>
+          <dd data-testid="lifetime-goals">{lifetime.goals.toLocaleString('ko-KR')}골</dd>
+        </div>
+        <div>
+          <dt>나의 페널티</dt>
+          <dd data-testid="lifetime-penalties">{lifetime.penalties.toLocaleString('ko-KR')}개</dd>
+        </div>
       </dl>
     </section>
   );

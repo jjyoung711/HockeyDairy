@@ -33,6 +33,8 @@ export const DATA_LIMITS = {
   maxScore: 99,
   maxTeams: 50,
   maxRecords: 20000,
+  /** 한 경기에 내 골·페널티 수 */
+  maxPersonal: 99,
 } as const;
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; errors: string[] };
@@ -40,9 +42,14 @@ export type ParseResult<T> = { ok: true; value: T } | { ok: false; errors: strin
 type UnknownObject = Record<string, unknown>;
 
 const MAX_ERRORS = 12;
-const GAME_ONLY_FIELDS = ['opponentName', 'myScore', 'opponentScore', 'tournamentName'] as const;
+const GAME_ONLY_FIELDS = ['opponentName', 'myScore', 'opponentScore', 'tournamentName', 'myGoals', 'myPenalties'] as const;
 /** 예전 버전은 경기와 대회를 나눠 저장했다. 대회 기록은 읽을 때 경기로 합친다. */
 const LEGACY_TOURNAMENT_KIND = 'tournament';
+
+/** 내 골·페널티: 1 이상일 때만 남긴다 (0은 적지 않은 것과 같다) */
+export function personalFields(goals: number | null | undefined, penalties: number | null | undefined): { myGoals?: number; myPenalties?: number } {
+  return { ...(goals ? { myGoals: goals } : {}), ...(penalties ? { myPenalties: penalties } : {}) };
+}
 
 function isObject(value: unknown): value is UnknownObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -176,6 +183,9 @@ function parseRecord(raw: unknown, label: string, teamIds: ReadonlySet<string>, 
     errors.add(`${label}: 점수는 0 이상의 정수여야 해요.`);
   }
   if (!isLegacyTournament && 'tournamentName' in raw) errors.add(`${label}: 경기 기록에 알 수 없는 항목이 있어요.`);
+  // 내 골·페널티는 선택: 없거나 0~99 정수
+  const personal = (value: unknown) => value === undefined || value === null || isIntegerInRange(value, 0, DATA_LIMITS.maxPersonal);
+  if (!personal(raw.myGoals) || !personal(raw.myPenalties)) errors.add(`${label}: 골·페널티 수는 0 이상의 정수여야 해요.`);
   if (errors.count !== before) return null;
 
   // 예전 대회 기록: 경기로 바꾸고, 대회명은 잃지 않도록 메모 앞에 붙인다.
@@ -190,6 +200,7 @@ function parseRecord(raw: unknown, label: string, teamIds: ReadonlySet<string>, 
     opponentName: opponentName as string,
     myScore: noScore ? null : (raw.myScore as number),
     opponentScore: noScore ? null : (raw.opponentScore as number),
+    ...personalFields(raw.myGoals as number | null | undefined, raw.myPenalties as number | null | undefined),
     memo,
     createdAt: common.createdAt,
     updatedAt: common.updatedAt,

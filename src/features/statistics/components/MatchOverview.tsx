@@ -1,5 +1,5 @@
 import { SegmentedBar } from '../../../components/ui/SegmentedBar';
-import { formatPercent, type ResultCounts } from '../utils/aggregateStatistics';
+import { formatPercent, type PersonalTotals, type ResultCounts } from '../utils/aggregateStatistics';
 import '../statistics.css';
 
 export const RESULT_COLORS = { win: '#13294b', draw: '#b0b8c1', loss: '#cf2e2e' } as const;
@@ -20,8 +20,8 @@ export function ResultBar({ counts, label }: { counts: ResultCounts; label: stri
   );
 }
 
-/** 경기 수·승무패와 비율 */
-export function MatchOverview({ counts }: { counts: ResultCounts }) {
+/** 경기 수·승무패와 비율, 나의 골·페널티 */
+export function MatchOverview({ counts, personal }: { counts: ResultCounts; personal?: PersonalTotals }) {
   if (counts.games === 0) {
     return (
       <div className="match-summary" data-testid="match-overview">
@@ -67,6 +67,18 @@ export function MatchOverview({ counts }: { counts: ResultCounts }) {
           <dd data-testid="loss-rate">{formatPercent(counts.lossRate)}</dd>
         </div>
       </dl>
+      {personal ? (
+        <dl className="match-personal" data-testid="match-personal">
+          <div>
+            <dt>나의 골</dt>
+            <dd data-testid="my-goals">{personal.goals}</dd>
+          </div>
+          <div>
+            <dt>나의 페널티</dt>
+            <dd data-testid="my-penalties">{personal.penalties}</dd>
+          </div>
+        </dl>
+      ) : null}
     </div>
   );
 }

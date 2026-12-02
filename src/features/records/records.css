@@ -414,3 +414,49 @@
   flex-direction: column;
   gap: 8px;
 }
+
+/* 나의 기록: 골 · 페널티 (− 숫자 +) */
+.personal-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.personal-counter {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--c-fill);
+}
+.personal-label {
+  color: var(--c-ink-2);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+.personal-steps {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  gap: 6px;
+}
+.personal-steps .score-step {
+  min-height: 44px;
+  font-size: 24px;
+  transition: transform 0.12s ease;
+}
+.personal-steps .score-step:active:not(:disabled) {
+  transform: scale(0.92);
+}
+.personal-value {
+  color: var(--c-navy-900);
+  font-size: 28px;
+  font-weight: 800;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.record-card-personal {
+  color: var(--c-ink-3);
+  font-size: 13px;
+  font-weight: 700;
+}

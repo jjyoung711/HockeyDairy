@@ -96,6 +96,8 @@ export function useRecordForm({ mode, teams, opponentSuggestions }: UseRecordFor
   const setOpponentName = useCallback((opponentName: string) => patch({ opponentName }), [patch]);
   const setMyScore = useCallback((myScore: number | null) => patch({ myScore }), [patch]);
   const setOpponentScore = useCallback((opponentScore: number | null) => patch({ opponentScore }), [patch]);
+  const setMyGoals = useCallback((myGoals: number) => patch({ myGoals }), [patch]);
+  const setMyPenalties = useCallback((myPenalties: number) => patch({ myPenalties }), [patch]);
 
   /** 체크하면 0분으로 시작, 해제하면 그 기술의 시간도 지운다. */
   const toggleSkill = useCallback((skillId: SkillId, checked: boolean) => {
@@ -170,6 +172,8 @@ export function useRecordForm({ mode, teams, opponentSuggestions }: UseRecordFor
     setOpponentName,
     setMyScore,
     setOpponentScore,
+    setMyGoals,
+    setMyPenalties,
     submit,
     remove,
   };

@@ -26,7 +26,7 @@ export function MatchStatsSection({ result, teams, matchTeam, onMatchTeamChange,
         </h3>
       </div>
       <MatchFilters teams={teams} matchTeam={matchTeam} onChange={onMatchTeamChange} />
-      <MatchOverview counts={result.overview} />
+      <MatchOverview counts={result.overview} personal={result.personal} />
       <div className="match-lists">
         <OpponentStats rows={result.opponents} />
         <MatchHistoryList rows={result.history} onSelect={onSelectRecord} />

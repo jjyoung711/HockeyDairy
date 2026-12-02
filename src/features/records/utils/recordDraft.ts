@@ -21,6 +21,9 @@ export interface RecordDraft {
   /** null = 미입력 (0점과 구분) */
   myScore: number | null;
   opponentScore: number | null;
+  /** 내가 넣은 골·받은 페널티 수 (경기) */
+  myGoals: number;
+  myPenalties: number;
 }
 
 export type RecordEditorMode = { kind: 'new'; date: LocalDateKey } | { kind: 'edit'; record: HockeyRecord };
@@ -55,6 +58,8 @@ export function draftFromRecord(record: HockeyRecord, skillTimesPreferred = fals
       opponentName: '',
       myScore: null,
       opponentScore: null,
+      myGoals: 0,
+      myPenalties: 0,
     };
   }
   return {
@@ -64,6 +69,8 @@ export function draftFromRecord(record: HockeyRecord, skillTimesPreferred = fals
     opponentName: record.opponentName === UNKNOWN_OPPONENT ? '' : record.opponentName,
     myScore: record.myScore,
     opponentScore: record.opponentScore,
+    myGoals: record.myGoals ?? 0,
+    myPenalties: record.myPenalties ?? 0,
   };
 }
 
@@ -82,6 +89,8 @@ export function createInitialDraft(mode: RecordEditorMode, teams: readonly Team[
     opponentName: '',
     myScore: null,
     opponentScore: null,
+    myGoals: 0,
+    myPenalties: 0,
   };
 }
 
@@ -100,5 +109,7 @@ export function effectiveDraftKey(draft: RecordDraft): string {
     opponentName: normalizeName(draft.opponentName),
     myScore: draft.myScore,
     opponentScore: draft.opponentScore,
+    myGoals: draft.myGoals,
+    myPenalties: draft.myPenalties,
   });
 }

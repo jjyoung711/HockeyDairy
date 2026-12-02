@@ -126,3 +126,23 @@ describe('aggregateStatistics', () => {
     expect(computeLifetime([{ ...base, id: '5', kind: 'training', date: '2025-11-29', totalMinutes: 30, skillMinutes: {} }], '2026-11-29')).toMatchObject({ years: 1, months: 0 });
   });
 });
+
+describe('나의 골·페널티', () => {
+  it('해당 연도·팀 경기의 골·페널티를 더하고, 지금까지 전체에도 더한다', async () => {
+    const { aggregateStatistics, computeLifetime } = await import('./aggregateStatistics');
+    const t = '2026-01-01T00:00:00.000Z';
+    const team = { id: 'a', name: '블랙핑크', color: '#ee7fac', icon: 'heart' as const, defaultMinutes: 80, active: true, createdAt: t };
+    const records = [
+      { id: '1', kind: 'match' as const, date: '2026-03-01', teamId: 'a', totalMinutes: 60, memo: '', opponentName: '트리걸스', myScore: 3, opponentScore: 1, myGoals: 2, myPenalties: 1, createdAt: t, updatedAt: t },
+      { id: '2', kind: 'match' as const, date: '2026-04-01', teamId: 'a', totalMinutes: 60, memo: '', opponentName: '볼트', myScore: 1, opponentScore: 2, myGoals: 1, createdAt: t, updatedAt: t },
+      { id: '3', kind: 'match' as const, date: '2025-04-01', teamId: 'a', totalMinutes: 60, memo: '', opponentName: '볼트', myScore: 1, opponentScore: 2, myPenalties: 3, createdAt: t, updatedAt: t },
+    ];
+    const stats = aggregateStatistics({ records, teams: [team], year: 2026, matchTeam: 'all' });
+    expect(stats.match.personal).toEqual({ goals: 3, penalties: 1, scoringGames: 2 });
+    expect(stats.match.history.map((row) => [row.myGoals, row.myPenalties])).toEqual([
+      [1, 0],
+      [2, 1],
+    ]);
+    expect(computeLifetime(records, '2026-12-02')).toMatchObject({ goals: 3, penalties: 4 });
+  });
+});

@@ -6,6 +6,7 @@ import { daysInMonth, isSupportedYear, pad2, type LocalDateKey } from '../../../
 import { findSameName, nameKey, normalizeName } from '../../../utils/text';
 import { guessTeamInput, isUndecidedTeamName, UNDECIDED_TEAM_NAME } from '../../../domain/teamGuess';
 import { canonicalTeamName, opponentDirectoryNames, shortNamesOf } from '../../../domain/teamDirectory';
+import { personalFields } from '../../../domain/appDataSchema';
 import { CALENDAR_HOCKEY, excludedTitle, genericOnly, isAllowedWord, SCORE_NUMBER, spaceOut, tournamentOf, watchingOnly, wordsOf } from './hockeyWords';
 
 export { SCORE_NUMBER, spaceOut } from './hockeyWords';
@@ -236,6 +237,31 @@ const HOURS = new RegExp(`(^|[${SEP}])(\\d{1,2}(?:\\.\\d+)?)\\s*시간(?:\\s*(\\
 const MINUTES = new RegExp(`(^|[${SEP}])(\\d{1,4})\\s*분(?=$|[${SEP}])`, 'u');
 // 점수: 3:2, 3 : 2, 3대2, 3-2, 3–2 ('7-9시'·'3-4월' 같은 범위, '1:1 레슨'은 빼고)
 const SCORE = new RegExp(`(^|[^\\d])(${SCORE_NUMBER})\\s*(?::|：|대|-|–|—)\\s*(${SCORE_NUMBER})(?!\\d)(?!\\s*(?:시|분|월|일|회|레슨|강습|코칭|수업|과외|훈련|상담|면담|피티|PT))`, 'iu');
+/** 나의 골·페널티: '1골'·'골 2'·'페널티 1'·'2페널티'·'PIM 2' */
+// 앞이 ':'·'-'이면 점수의 일부('2:1 골 2'의 '1 골')라 띄어쓰기·쉼표·괄호 뒤에서만
+const PERSONAL_LEAD = '(^|[\\s,，|/·()（）\\[\\]])';
+const GOAL_TEXT = new RegExp(`${PERSONAL_LEAD}(?:(\\d{1,2})\\s*골|골\\s*(\\d{1,2}))(?=$|[${SEP}])`, 'u');
+const PENALTY_TEXT = new RegExp(`${PERSONAL_LEAD}(?:(\\d{1,2})\\s*(?:페널티|패널티|PIM)|(?:페널티|패널티|PIM)\\s*(\\d{1,2}))(?=$|[${SEP}])`, 'iu');
+
+/** 나의 골·페널티를 읽고 그 글은 뗀다 */
+function readPersonal(text: string): { goals: number; penalties: number; rest: string; found: string } {
+  let rest = text;
+  let goals = 0;
+  let penalties = 0;
+  const found: string[] = [];
+  for (let hit = find(rest, GOAL_TEXT); hit; hit = find(rest, GOAL_TEXT)) {
+    goals += Number(hit.groups[0] ?? hit.groups[1] ?? 0);
+    found.push(clean(rest.slice(hit.start, hit.end)));
+    rest = cut(rest, hit.start, hit.end);
+  }
+  for (let hit = find(rest, PENALTY_TEXT); hit; hit = find(rest, PENALTY_TEXT)) {
+    penalties += Number(hit.groups[0] ?? hit.groups[1] ?? 0);
+    found.push(clean(rest.slice(hit.start, hit.end)));
+    rest = cut(rest, hit.start, hit.end);
+  }
+  return { goals: Math.min(goals, DATA_LIMITS.maxPersonal), penalties: Math.min(penalties, DATA_LIMITS.maxPersonal), rest, found: found.join(' ') };
+}
+
 /** 훈련이라는 말 (점수처럼 보이는 숫자가 있어도 훈련) */
 const TRAINING_HINT = /훈련|연습|레슨|강습|운동|스케이팅|드릴|체력/u;
 /** 19:30·10:15처럼 시각으로 흔한 모양 */
@@ -376,6 +402,8 @@ function mergeMatch(target: HockeyRecord, input: Extract<RecordInput, { kind: 'm
     opponentName: input.opponentName !== UNKNOWN_OPPONENT ? input.opponentName : (known?.opponentName ?? UNKNOWN_OPPONENT),
     myScore: input.myScore ?? known?.myScore ?? null,
     opponentScore: input.opponentScore ?? known?.opponentScore ?? null,
+    // 나의 골·페널티: 새로 적었으면 그것, 아니면 이미 적어 둔 것
+    ...personalFields(input.myGoals ?? known?.myGoals, input.myPenalties ?? known?.myPenalties),
   };
 }
 
@@ -387,6 +415,8 @@ function sameMatch(target: HockeyRecord, merged: RecordInput): boolean {
     target.opponentName === merged.opponentName &&
     target.myScore === merged.myScore &&
     target.opponentScore === merged.opponentScore &&
+    (target.myGoals ?? 0) === (merged.myGoals ?? 0) &&
+    (target.myPenalties ?? 0) === (merged.myPenalties ?? 0) &&
     target.memo === merged.memo
   );
 }
@@ -421,8 +451,9 @@ function tableRowToLine(
     const cell = cells[inner] as string;
     const named = teamPatterns.some(({ pattern }) => pattern.test(cell));
     const rest = cells.filter((_, index) => index !== dateIndex && index !== inner);
-    const result = rest.filter((item) => RESULT_CELL.test(item));
-    const others = rest.filter((item) => !RESULT_CELL.test(item));
+    const isPersonal = (item: string) => Boolean(readPersonal(item).found) && !clean(readPersonal(item).rest);
+    const result = rest.filter((item) => RESULT_CELL.test(item) || isPersonal(item));
+    const others = rest.filter((item) => !RESULT_CELL.test(item) && !isPersonal(item));
     const body = [cells[dateIndex], named ? '' : contextTeam?.name, '경기', cell, ...result].filter(Boolean).join(' ');
     return { body, note: others.join(' '), usedContext: !named && contextTeam !== null };
   }
@@ -431,10 +462,12 @@ function tableRowToLine(
   let score = '';
   let result = '';
   const others: string[] = [];
+  const personalCells: string[] = [];
   cells.forEach((cell, index) => {
     if (index === dateIndex) return;
     const scoreHit = SCORE_CELL.exec(cell);
     if (scoreHit && !score) score = `${scoreHit[1]}:${scoreHit[2]}`;
+    else if (readPersonal(cell).found && !clean(readPersonal(cell).rest)) personalCells.push(cell);
     else if (RESULT_CELL.test(cell) && !result) result = cell;
     // 내 팀 칸: 표 제목줄의 팀이 있으면 그 팀만 (다른 등록 팀 이름은 상대 팀)
     else if (!team && teamPatterns.some(({ team: item, pattern }) => (!contextTeam || item.id === contextTeam.id) && find(cell, pattern)?.start === 0 && clean(cell.slice(find(cell, pattern)?.end ?? 0)) === '')) team = cell;
@@ -443,7 +476,7 @@ function tableRowToLine(
   });
   if (!opponent && !score) return null;
   const usedContext = !team && contextTeam !== null;
-  const body = [cells[dateIndex], team || contextTeam?.name, '경기', opponent ? `vs ${opponent}` : '', score, result].filter(Boolean).join(' ');
+  const body = [cells[dateIndex], team || contextTeam?.name, '경기', opponent ? `vs ${opponent}` : '', score, result, ...personalCells].filter(Boolean).join(' ');
   return { body, note: others.join(' '), usedContext };
 }
 
@@ -604,6 +637,9 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
     // 위 줄 연도를 따른 건 그대로 두고, 연도를 짐작했을 때만 알린다
     if (!date.explicitYear && carryYear === null) notes.push(`${date.year}년으로 읽었어요`);
 
+    // 나의 골·페널티 ('1골 페널티 2'): 경기면 기록에, 훈련이면 메모로 되돌린다
+    const personal = readPersonal(rest);
+    rest = personal.rest;
     const tournament = find(rest, TOURNAMENT);
     const matchWord = find(rest, MATCH_WORD) ?? tournament ?? (cupLabel ? { start: 0, end: 0, groups: [] } : null);
     const versus = find(rest, VERSUS);
@@ -717,13 +753,13 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
       const canonical = canonicalTeamName(opponent);
       const opponentName = findSameName(knownOpponents, canonical) ?? normalizeName(canonical);
       if (!knownOpponents.includes(opponentName)) knownOpponents.push(opponentName);
-      input = { kind: 'match', date: date.key, teamId: team.id, totalMinutes, memo: memo.slice(0, DATA_LIMITS.memo), opponentName, myScore, opponentScore };
+      input = { kind: 'match', date: date.key, teamId: team.id, totalMinutes, memo: memo.slice(0, DATA_LIMITS.memo), opponentName, myScore, opponentScore, ...personalFields(personal.goals, personal.penalties) };
     } else {
       // 달력 제목에 흔한 '하키 훈련', '정기 운동' 같은 말은 메모로 남기지 않는다
       // ('체력훈련'처럼 훈련이 들어간 항목을 먼저 읽고 나서 지운다)
       const skills = readSkills(rest);
       const leftover = skills.rest.replace(FILLER_WORDS, '$1');
-      input = { kind: 'training', date: date.key, teamId: team.id, totalMinutes, memo: [memoPrefix, clean(leftover)].filter(Boolean).join(' ').slice(0, DATA_LIMITS.memo), skillMinutes: skills.skillMinutes };
+      input = { kind: 'training', date: date.key, teamId: team.id, totalMinutes, memo: [memoPrefix, clean(leftover), personal.found].filter(Boolean).join(' ').slice(0, DATA_LIMITS.memo), skillMinutes: skills.skillMinutes };
     }
 
     // 표 제목줄의 대회 이름, 표의 남은 칸은 메모로
@@ -732,7 +768,7 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
 
     // 그날 이미 경기가 있으면(하루에 경기는 한 번) 새로 넣지 않고 그 경기에 점수·상대를 넣는다
     // (같은 팀 경기, 없으면 그날 하나뿐인 팀 미정 경기)
-    if (input.kind === 'match' && !doubtful && (input.myScore !== null || input.opponentName !== UNKNOWN_OPPONENT)) {
+    if (input.kind === 'match' && !doubtful && (input.myScore !== null || input.opponentName !== UNKNOWN_OPPONENT || input.myGoals || input.myPenalties)) {
       const sameDay = options.existing.filter((record) => record.date === input.date && !updated.has(record.id));
       const matches = sameDay.filter((record) => record.kind === 'match');
       const target = matches.find((record) => record.teamId === input.teamId) ?? (matches.length === 1 && undecidedIds.has((matches[0] as HockeyRecord).teamId) ? matches[0] : undefined);
@@ -754,7 +790,7 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
 
     // 점수만 나중에 넣는 줄인데 그날 경기 일정이 없으면: 나가지 않은 경기라 넣지 않는다
     // (미리보기에서 '경기'를 누르면 그래도 넣을 수 있다)
-    if (options.scoreNeedsMatch === true && !options.scheduleLines?.has(original) && input.kind === 'match' && input.myScore !== null && !doubtful) {
+    if (options.scoreNeedsMatch === true && !options.scheduleLines?.has(original) && input.kind === 'match' && (input.myScore !== null || input.myGoals || input.myPenalties) && !doubtful) {
       rows.push({ status: 'skipped', line, text: raw, reason: '그날 경기 일정이 없어요', input, team, doubtful, title });
       continue;
     }

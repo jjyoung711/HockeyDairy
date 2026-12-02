@@ -229,3 +229,36 @@ test('경기 점수·상대 팀은 몰라도 저장된다: 달력은 빨간 박�
   await expect(page.locator('[data-date="2026-11-12"] .cal-chip--match')).toContainText('60');
   await expect(page.getByTestId('noscore-count')).toHaveText('점수 없음 1');
 });
+
+test('경기에 나의 골·페널티를 적으면 기록·통계·지금까지에 보인다', async ({ page }) => {
+  await seed(page, appData());
+  await page.goto('/calendar?month=2026-11&panel=record&date=2026-11-12&recordId=new');
+  await page.getByRole('radio', { name: '경기' }).click();
+  await page.getByRole('radio', { name: '블랙핑크' }).click();
+  const goals = editor(page).getByRole('group', { name: '골' });
+  const penalties = editor(page).getByRole('group', { name: '페널티' });
+  await expect(goals.getByRole('button', { name: '골 하나 빼기' })).toBeDisabled();
+  await goals.getByRole('button', { name: '골 하나 더하기' }).click();
+  await goals.getByRole('button', { name: '골 하나 더하기' }).click();
+  await penalties.getByRole('button', { name: '페널티 하나 더하기' }).click();
+  await expect(page.getByTestId('record-my-goals-value')).toHaveText('2');
+  await expect(page.getByTestId('record-my-penalties-value')).toHaveText('1');
+  await editor(page).getByRole('button', { name: '저장' }).click();
+  await expectPath(page, '/calendar?month=2026-11&panel=day&date=2026-11-12');
+  await expect(daySheet(page).getByTestId('record-personal')).toHaveText('골 2 · 페널티 1');
+  const data = await readData(page);
+  expect(data.records.at(-1)).toMatchObject({ kind: 'match', myGoals: 2, myPenalties: 1 });
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('my-goals')).toHaveText('2');
+  await expect(page.getByTestId('my-penalties')).toHaveText('1');
+  await expect(page.getByTestId('lifetime-goals')).toHaveText('2골');
+
+  // 다시 열면 그대로, 0으로 줄이면 저장에서 빠진다
+  await page.goto('/calendar?month=2026-11&panel=day&date=2026-11-12');
+  await daySheet(page).getByTestId('record-personal').click();
+  await page.getByRole('group', { name: '페널티' }).getByRole('button', { name: '페널티 하나 빼기' }).click();
+  await editor(page).getByRole('button', { name: '저장' }).click();
+  await expect(daySheet(page).getByTestId('record-personal')).toHaveText('골 2');
+  const after = await readData(page);
+  expect(after.records.at(-1)).not.toHaveProperty('myPenalties');
+});

@@ -1,3 +1,4 @@
+import { personalFields } from './appDataSchema';
 import type { HockeyRecord, RecordId, RecordInput, SkillMinutes } from './types';
 import { SKILL_IDS } from './trainingSkills';
 import { normalizeMemo, normalizeName } from '../utils/text';
@@ -46,6 +47,7 @@ export function buildRecord(input: RecordInput, meta: RecordMeta): HockeyRecord 
         opponentName: normalizeName(input.opponentName),
         myScore: input.myScore,
         opponentScore: input.opponentScore,
+        ...personalFields(input.myGoals, input.myPenalties),
         memo: normalizeMemo(input.memo),
         createdAt: meta.createdAt,
         updatedAt: meta.updatedAt,

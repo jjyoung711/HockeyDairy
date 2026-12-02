@@ -62,6 +62,11 @@ export function RecordSummaryCard({ record, team, onSelect }: RecordSummaryCardP
             );
           })()}
           <span className="record-card-opponent">{record.opponentName}</span>
+          {record.myGoals || record.myPenalties ? (
+            <span className="record-card-personal" data-testid="record-personal">
+              {[record.myGoals ? `골 ${record.myGoals}` : '', record.myPenalties ? `페널티 ${record.myPenalties}` : ''].filter(Boolean).join(' · ')}
+            </span>
+          ) : null}
         </span>
       )}
       {record.memo ? <span className="record-card-memo">{record.memo}</span> : null}

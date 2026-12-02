@@ -130,6 +130,10 @@ export function RecordEditorSheet({ mode, teams, opponentSuggestions, onSaved, o
             onOpponentNameChange={form.setOpponentName}
             onMyScoreChange={form.setMyScore}
             onOpponentScoreChange={form.setOpponentScore}
+            myGoals={draft.myGoals}
+            myPenalties={draft.myPenalties}
+            onMyGoalsChange={form.setMyGoals}
+            onMyPenaltiesChange={form.setMyPenalties}
           />
         )}
       </RecordCommonFields>

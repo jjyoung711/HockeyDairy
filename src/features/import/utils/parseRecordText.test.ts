@@ -376,3 +376,32 @@ describe("한 칸에 '팀 점수 상대'를 적은 표", () => {
     ]);
   });
 });
+
+describe('나의 골·페널티', () => {
+  it("'1골'·'골 2'·'페널티 1'·'2PIM'을 경기 기록의 골·페널티로 읽고 메모에서 뺀다", () => {
+    const result = parse(['2026/11/3 블랙핑크 vs 레드윙즈 3:2 1골 페널티 2', '2026/11/4 블랙핑크 트리걸스 2:1 골 2', '2026/11/5 블랙핑크 경기 볼트 2PIM', '2026/11/6 블랙핑크 훈련 슈팅 1골'].join('\n'));
+    expect(result.inputs.map((input) => (input.kind === 'match' ? [input.opponentName, input.myGoals ?? 0, input.myPenalties ?? 0, input.memo] : [input.kind, input.memo]))).toEqual([
+      ['레드윙즈', 1, 2, ''],
+      ['트리걸스', 2, 0, ''],
+      ['볼트', 0, 2, ''],
+      // 훈련이면 메모로
+      ['training', '1골'],
+    ]);
+  });
+
+  it('표의 골·페널티 칸도 읽고, 그날 경기에 점수와 같이 넣는다 (이미 적어 둔 골은 지우지 않는다)', () => {
+    const existing = [
+      { id: 'g1', kind: 'match', date: '2026-10-08', teamId: 'bp', totalMinutes: 60, memo: '', opponentName: '상대 미정', myScore: null, opponentScore: null, createdAt: stamp, updatedAt: stamp },
+      { id: 'g2', kind: 'match', date: '2026-11-05', teamId: 'bp', totalMinutes: 60, memo: '', opponentName: '뱅가드', myScore: 4, opponentScore: 2, myGoals: 1, createdAt: stamp, updatedAt: stamp },
+    ] as HockeyRecord[];
+    const text = ['2026.10.08 | 블랙핑크 11-5 블루베어스 | 승 | 2골', '2026.11.05 | 블랙핑크 4-2 뱅가드 | 승 | 페널티 1', '2026.11.19 | 블랙핑크 2-3 와이번즈걸즈 | 1골'].join('\n');
+    const result = parseRecordText(text, { teams, existing, today: '2026-12-02', scoreNeedsMatch: true });
+    const updates = result.rows.flatMap((row) => (row.status === 'ready' && row.update && row.input.kind === 'match' ? [[row.update.recordId, row.input.myScore, row.input.myGoals ?? 0, row.input.myPenalties ?? 0]] : []));
+    expect(updates).toEqual([
+      ['g1', 11, 2, 0],
+      ['g2', 4, 1, 1],
+    ]);
+    // 그날 경기 일정이 없으면 골만 적어도 넣지 않는다
+    expect(result.rows[2]).toMatchObject({ status: 'skipped', reason: '그날 경기 일정이 없어요' });
+  });
+});
