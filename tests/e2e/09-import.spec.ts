@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { appData, expectPath, game, readData, seed, training } from './helpers';
 
-test('이전 기록 복원: 붙여 넣으면 줄마다 읽어 미리 보여주고, 처음 보는 팀은 새 팀으로 만들어 한 번에 넣는다', async ({ page }) => {
+test('기록 입력: 붙여 넣으면 줄마다 읽어 미리 보여주고, 처음 보는 팀은 새 팀으로 만들어 한 번에 넣는다', async ({ page }) => {
   await seed(page, appData([training('2025-03-01', 'team-a', 90)]));
   await page.goto('/calendar?month=2026-11');
   await page.getByRole('button', { name: '설정' }).click();
-  await page.getByRole('button', { name: /이전 기록 복원/ }).click();
+  await page.getByRole('button', { name: /기록 입력/ }).click();
   await expectPath(page, '/settings/import');
 
   const importPage = page.getByTestId('import-page');

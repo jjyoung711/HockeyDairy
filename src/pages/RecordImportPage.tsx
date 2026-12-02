@@ -159,7 +159,7 @@ export function RecordImportPage() {
 
   return (
     <div className="page import-page" data-testid="import-page">
-      <PageHeader title="이전 기록 복원" backLabel="설정" onBack={() => goUp(routeBuilders.settings())} />
+      <PageHeader title="기록 입력" backLabel="설정" onBack={() => goUp(routeBuilders.settings())} />
 
       <section className="import-teams" aria-labelledby="import-teams-title">
         <h2 className="import-section-title" id="import-teams-title">
