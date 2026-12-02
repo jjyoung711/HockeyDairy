@@ -28,7 +28,7 @@ test(`하키 일정 ${POS.length}개는 모두 가져온다`, () => {
 });
 
 test("'블핑'은 블랙핑크로 읽는다", () => {
-  const shortPos = ['블핑', '블핑 훈련', '블핑 경기', '블핑 목동', '블핑훈련', '블핑 트리걸스 3:0', '블핑 vs 트리걸스'];
+  const shortPos = ['블핑', '블핑 훈련', '블핑 경기', '블핑 목동', '블핑훈련', '블핑 트리걸스 3:0', '블핑 vs 트리걸스', '불핑', '불핑 훈련', '불핑하키'];
   expect(run(shortPos)).toEqual(shortPos);
   expect(run(['블핑 회식', '블핑 콘서트', '블핑 회비', '블핑 굿즈 사기'])).toEqual([]);
   const ics = ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:b1', 'DTSTART;VALUE=DATE:20250304', 'SUMMARY:블핑 훈련', 'END:VEVENT', 'END:VCALENDAR'].join('\n');

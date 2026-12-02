@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useToast } from '../components/ui/Toast';
 import type { MatchTeamFilter } from '../domain/statisticsFilters';
-import { isMatchRecord } from '../domain/types';
+import { isMatchRecord, type HockeyRecord, type TeamId } from '../domain/types';
 import { CalendarGrid } from '../features/calendar/components/CalendarGrid';
 import { CalendarHeader } from '../features/calendar/components/CalendarHeader';
 import { CalendarModalController } from '../features/calendar/components/CalendarModalController';
@@ -27,7 +27,7 @@ import { useRouteModal } from '../routing/useRouteModal';
 import { selectRecordsByDateInMonth, selectTeamsById } from '../state/selectors';
 import { useHockeyData } from '../state/useHockeyData';
 import { useCalendarFeedSync } from '../features/import/useCalendarFeedSync';
-import { parseMonthKey, todayDateKey, yearOfDateKey } from '../utils/localDate';
+import { parseMonthKey, todayDateKey, yearOfDateKey, type LocalDateKey } from '../utils/localDate';
 
 /**
  * 메인 달력. 조회 중인 월·선택 날짜·열린 바텀시트는 URL(/calendar?month&panel&date&recordId)이 기준이다.
@@ -53,9 +53,21 @@ export function CalendarPage() {
   const today = todayDateKey();
 
   const weeks = useMemo(() => buildMonthGrid(route.month, today), [route.month, today]);
-  const recordsByDate = useMemo(() => selectRecordsByDateInMonth(data, route.month), [data, route.month]);
+  const allByDate = useMemo(() => selectRecordsByDateInMonth(data, route.month), [data, route.month]);
+  // 팀 정보에서 팀 이름을 누르면 달력·이달 요약에 그 팀 기록만
+  const [teamFilter, setTeamFilter] = useState<TeamId | null>(null);
+  const recordsByDate = useMemo(() => {
+    if (teamFilter === null) return allByDate;
+    const only = new Map<LocalDateKey, HockeyRecord[]>();
+    for (const [date, records] of allByDate) {
+      const kept = records.filter((record) => record.teamId === teamFilter);
+      if (kept.length > 0) only.set(date, kept);
+    }
+    return only;
+  }, [allByDate, teamFilter]);
   const teamsById = useMemo(() => selectTeamsById(data), [data]);
   const chipsByDate = useMemo(() => buildCalendarChips(recordsByDate, teamsById), [recordsByDate, teamsById]);
+  const allMonthRecords = useMemo(() => [...allByDate.values()].flat(), [allByDate]);
   const monthRecords = useMemo(() => [...recordsByDate.values()].flat(), [recordsByDate]);
   const monthOverview = useMemo(() => computeOverview(monthRecords), [monthRecords]);
   const monthResults = useMemo(() => computeResultCounts(monthRecords.filter(isMatchRecord)), [monthRecords]);
@@ -77,9 +89,14 @@ export function CalendarPage() {
   // 활동 중인 팀 + 이 달에 기록이 있는 숨긴 팀
   const [teamsOpen, setTeamsOpen] = useState(false);
   const legendTeams = useMemo(() => {
-    const shown = new Set(monthRecords.map((record) => record.teamId));
-    return data.teams.filter((team) => team.active || shown.has(team.id));
-  }, [data.teams, monthRecords]);
+    const shown = new Set(allMonthRecords.map((record) => record.teamId));
+    return data.teams.filter((team) => team.active || shown.has(team.id) || team.id === teamFilter);
+  }, [data.teams, allMonthRecords, teamFilter]);
+  // 팀 정보를 닫으면 다시 모든 팀
+  const toggleTeams = () => {
+    if (teamsOpen) setTeamFilter(null);
+    setTeamsOpen(!teamsOpen);
+  };
 
   const gridRef = useRef<HTMLDivElement>(null);
   useHorizontalSwipe(gridRef, { onSwipeLeft: calendar.goNext, onSwipeRight: calendar.goPrev });
@@ -92,9 +109,9 @@ export function CalendarPage() {
         userName={data.user.name}
         onOpenSettings={() => navigate(routeBuilders.settings())}
         teamsOpen={teamsOpen}
-        onToggleTeams={() => setTeamsOpen((open) => !open)}
+        onToggleTeams={toggleTeams}
       />
-      {teamsOpen ? <TeamLegend teams={legendTeams} /> : null}
+      {teamsOpen ? <TeamLegend teams={legendTeams} selected={teamFilter} onSelect={setTeamFilter} /> : null}
       <InstallHint />
       <MonthNavigation
         label={calendar.label}

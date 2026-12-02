@@ -38,7 +38,7 @@ const EXTRA_ALIASES: Readonly<Record<string, readonly string[]>> = {
 
 /** 줄여 부르거나 다르게 적는 이름: 캘린더·붙여 넣기·팀 찾기에서 같은 팀으로 읽는다 ('블핑' = 블랙핑크, '로켓걸즈' = 로켓걸스) */
 const SHORT_NAMES: Readonly<Record<string, readonly string[]>> = {
-  '블랙핑크': ['블핑'],
+  '블랙핑크': ['블핑', '불핑', '볼핑'],
   '로켓걸스': ['로켓걸즈'],
 };
 

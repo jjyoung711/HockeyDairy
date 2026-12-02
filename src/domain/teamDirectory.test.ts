@@ -44,3 +44,10 @@ describe('다르게 적은 이름', () => {
     expect(searchTeamDirectory('인천').map((team) => team.name)).toContain('인천 썬더스');
   });
 });
+
+describe('블랙핑크 줄임말', () => {
+  it("'블핑'·'불핑'으로 찾아도 블랙핑크", () => {
+    expect(searchTeamDirectory('불핑').map((team) => team.name)).toContain('블랙핑크');
+    expect(searchTeamDirectory('블핑').map((team) => team.name)).toContain('블랙핑크');
+  });
+});

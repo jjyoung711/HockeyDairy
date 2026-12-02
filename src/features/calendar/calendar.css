@@ -350,10 +350,34 @@
 .team-legend-item {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
   min-height: 24px;
   font-size: 14px;
   font-weight: 700;
+}
+/* 팀 이름을 누르면 그 팀만 달력에 (한 번 더 누르면 모두) */
+.team-legend-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: -4px -8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--c-ink);
+  font: inherit;
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.12s ease, background 0.12s ease;
+}
+.team-legend-button:active {
+  transform: scale(0.94);
+}
+.team-legend.is-filtered .team-legend-button:not(.is-on) {
+  opacity: 0.45;
+}
+.team-legend-button.is-on {
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
 }
 @keyframes legend-in {
   from {

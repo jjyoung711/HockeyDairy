@@ -103,3 +103,30 @@ test('통계 맨 위 지금까지: 하키 몇 년 몇 개월 · 총 횟수 · �
   await page.getByRole('button', { name: '다음 연도' }).click();
   await expect(page.locator('.split-legend')).toContainText('2회');
 });
+
+test('팀 정보에서 팀 이름을 누르면 달력·이달 요약에 그 팀 기록만, 다시 누르거나 팀 정보를 닫으면 모두', async ({ page }) => {
+  await seed(page, appData([training('2026-11-03', 'team-a', 90), training('2026-11-04', 'team-b', 60), game('2026-11-05', 'team-a', '트리걸스', 3, 1)]));
+  await page.goto('/calendar?month=2026-11');
+  const cell = (date: string) => page.locator(`[data-date="${date}"] .cal-chip`);
+  await expect(cell('2026-11-04')).toHaveCount(1);
+  await page.getByRole('button', { name: '팀 정보' }).click();
+  const legend = page.getByTestId('team-legend');
+  await legend.getByRole('button', { name: '블랙핑크' }).click();
+  await expect(legend.getByRole('button', { name: '블랙핑크' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(cell('2026-11-03')).toHaveCount(1);
+  await expect(cell('2026-11-05')).toHaveCount(1);
+  await expect(cell('2026-11-04')).toHaveCount(0);
+  // 다른 팀으로 바꾸기
+  await legend.getByRole('button', { name: '화이트베어스' }).click();
+  await expect(cell('2026-11-03')).toHaveCount(0);
+  await expect(cell('2026-11-04')).toHaveCount(1);
+  // 한 번 더 누르면 모두
+  await legend.getByRole('button', { name: '화이트베어스' }).click();
+  await expect(cell('2026-11-03')).toHaveCount(1);
+  await expect(cell('2026-11-04')).toHaveCount(1);
+  // 팀을 고른 채 팀 정보를 닫으면 모두
+  await legend.getByRole('button', { name: '블랙핑크' }).click();
+  await expect(cell('2026-11-04')).toHaveCount(0);
+  await page.getByRole('button', { name: '팀 정보' }).click();
+  await expect(cell('2026-11-04')).toHaveCount(1);
+});
