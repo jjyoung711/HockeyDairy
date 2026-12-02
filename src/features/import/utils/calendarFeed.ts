@@ -350,6 +350,29 @@ export function planFeedSync(
     if (fill) updates.push({ key: row.key, ...fill, linked: fill.recordId === own?.id });
   }
 
+  // ---------- 팀 미정 줄이기 ----------
+  // 예전 규칙으로 팀 미정이 된 기록('퀸즈하키'·'강릉 하키')을, 이제 팀이 읽히면 그 팀으로 옮긴다.
+  // 앱이 넣고 아무도 고치지 않은 기록만 (팀만 바꾸고 시간·메모는 그대로)
+  const undecidedIds = new Set(data.teams.filter((team) => isUndecidedTeamName(team.name)).map((team) => team.id));
+  if (undecidedIds.size > 0) {
+    const touched = new Set(updates.map((update) => update.recordId));
+    const seenRows = rows.filter((row) => events[row.key] && !events[row.key]?.dismissed && !fresh.includes(row));
+    const reading = parseRecordText(seenRows.map((row) => row.line).join('\n'), { ...options, existing: [], unknownTeams: 'undecided' });
+    for (const result of reading.rows) {
+      const row = seenRows[result.line - 1];
+      if (!row || result.status !== 'ready' || undecidedIds.has(result.input.teamId) || isNewTeamId(result.input.teamId)) continue;
+      const event = events[row.key] as FeedEvent;
+      const { date, kind, teamId } = result.input;
+      const own = event.recordId ? data.records.find((record) => record.id === event.recordId) : undefined;
+      const target = event.recordId
+        ? own && own.updatedAt === event.stamp && !event.manual ? own : undefined
+        : unlinked.find((record) => record.date === date && record.kind === kind && undecidedIds.has(record.teamId) && record.createdAt === record.updatedAt && !touched.has(record.id));
+      if (!target || !undecidedIds.has(target.teamId) || target.kind !== kind || touched.has(target.id)) continue;
+      touched.add(target.id);
+      updates.push({ key: row.key, recordId: target.id, input: { ...inputOf(target), teamId }, linked: Boolean(event.recordId) });
+    }
+  }
+
   // ---------- 빠진 일정 ----------
   // 이어지지 않은 기록을 날짜별로 두고, 일정 하나가 기록 하나를 차지한다
   const pool = new Map<LocalDateKey, HockeyRecord[]>();

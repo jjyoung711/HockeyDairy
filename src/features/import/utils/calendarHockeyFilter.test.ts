@@ -65,3 +65,24 @@ test('대회·리그 이름, 하키 대회, OB YB, 회차·괄호 메모, 링크
   // 하키가 아닌 일정은 그대로 뺀다
   expect(run(['보드마카 사기', '보드마카', '스노보드', '아이스박스', '아이스박스 사기', '한인 체육대회', '퀸즈 회식', '하키 대회 뒤풀이', '레이디스컵 회식', '목동하키 장비 구매', '세이렌', '스케이트보드', '롤 대회', '퍽 컨트롤 영상'])).toEqual([]);
 });
+
+test('보는 일정(관람·직관·중계·라이브·올림픽 하키)은 하키로도, 애매한 일정으로도 올리지 않는다', () => {
+  const watch = ['올림픽 하키 관람', '올림픽하키관람', '올림픽 하키', '올림픽 아이스하키', '올림픽 하키 관전', '하키 직관', '하키 중계', '하키 생중계', '하키 라이브', '하키 라이브 시청', 'NHL 라이브', '블랙핑크 하키 중계', '퀸즈 직관', '하키 하이라이트 보기', '하키 구경'];
+  const ics = ['BEGIN:VCALENDAR', ...watch.flatMap((t, i) => ['BEGIN:VEVENT', `UID:w${i}`, `DTSTART;VALUE=DATE:202602${String(i + 10)}`, `SUMMARY:${t}`, 'END:VEVENT']), 'END:VCALENDAR'].join('\n');
+  const result = calendarToLines([{ name: 'me.ics', text: ics }], { teams, today: '2026-12-01' as any });
+  expect(result.rows).toEqual([]);
+  expect(result.excluded).toEqual([]);
+});
+
+test("팀 이름에 '하키'를 붙여 써도 그 팀 ('퀸즈하키', '블핑하키'), 강릉 하키는 블랙핑크 2시간 훈련", () => {
+  const ics = ['BEGIN:VCALENDAR', ...['퀸즈하키', '블핑하키', '블랙핑크아이스하키', '캐피탈스하키 훈련', '강릉 하키', '강릉하키'].flatMap((t, i) => ['BEGIN:VEVENT', `UID:g${i}`, `DTSTART;VALUE=DATE:202603${String(i + 10)}`, `SUMMARY:${t}`, 'END:VEVENT']), 'END:VCALENDAR'].join('\n');
+  const rows = calendarToLines([{ name: 'me.ics', text: ics }], { teams, today: '2026-12-01' as any }).rows;
+  expect(rows.map((row) => row.line)).toEqual([
+    '2026/3/10 퀸즈하키',
+    '2026/3/11 블핑하키',
+    '2026/3/12 블랙핑크아이스하키',
+    '2026/3/13 캐피탈스하키 훈련',
+    '2026/3/14 블랙핑크 강릉 하키 120분',
+    '2026/3/15 블랙핑크 강릉하키 120분',
+  ]);
+});

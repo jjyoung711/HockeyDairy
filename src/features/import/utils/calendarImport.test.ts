@@ -114,7 +114,7 @@ describe('구글 캘린더 내보내기 파일', () => {
     ].join('\r\n');
     const result = calendarToLines(await readCalendarFiles('basic.ics', new TextEncoder().encode(ics)), { teams, today });
     const hockey = result.rows.filter((row) => !row.doubtful).map((row) => row.line);
-    expect(hockey).toEqual(['2025/1/10 아이스하키', '2025/1/15 Hockey night', '2025/1/16 한돈배 1시간', '2025/1/17 경기 1시간']);
+    expect(hockey).toEqual(['2025/1/10 아이스하키', '2025/1/15 Hockey night', '2025/1/16 퀸즈 한돈배 1시간', '2025/1/17 경기 1시간']);
     // 장보기·축구 경기·야구 대회는 빼고, PT 훈련·블랙핑크 저녁 모임은 사람이 고르게
     expect(result.ignored).toBe(3);
     expect(result.rows.filter((row) => row.doubtful).map((row) => row.line)).toEqual(['2025/1/13 PT 훈련 [확인]', '2025/1/14 블랙핑크 저녁 모임 [확인]']);

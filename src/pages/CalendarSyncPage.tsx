@@ -22,6 +22,7 @@ import {
   type UNDECIDED_CHOICE,
 } from '../features/import/utils/calendarFeed';
 import { MissedEventList } from '../features/import/components/MissedEventList';
+import { UndecidedTeamMove } from '../features/import/components/UndecidedTeamMove';
 import type { TeamId } from '../domain/types';
 import { writeImportDraft } from '../features/import/utils/importDraft';
 import { useCalendarFeedSync } from '../features/import/useCalendarFeedSync';
@@ -313,6 +314,8 @@ export function CalendarSyncPage() {
 
         </section>
       )}
+
+      <UndecidedTeamMove />
     </div>
   );
 }

@@ -212,3 +212,14 @@
   color: #b26a00;
   font-weight: 700;
 }
+
+/* 팀 미정 기록을 한 번에 한 팀으로 */
+.undecided-move {
+  margin-top: 16px;
+}
+.undecided-count {
+  color: #b26a00;
+}
+.undecided-move .chip:not([aria-pressed='true']) {
+  background: #fff;
+}

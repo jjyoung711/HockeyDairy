@@ -181,3 +181,21 @@ test('빠진 일정: 자동으로 넣지 않은 하키 의심 일정을 날짜·
   await page.goto('/settings');
   await expect(page.getByRole('button', { name: /캘린더 연결/ })).toContainText('연결됨');
 });
+
+test('팀 미정 기록을 팀 이름 하나로 한 번에 바꾼다 (등록한 팀 또는 새 팀)', async ({ page }) => {
+  const undecided = { id: 'team-u', name: '팀 미정', color: '#8a94a6', icon: 'circle', defaultMinutes: 90, active: true, createdAt: '2025-01-01T00:00:00.000Z' };
+  const base = appData([training('2024-03-01', 'team-u', 90), training('2024-03-08', 'team-u', 90), training('2024-03-15', 'team-a', 90)]);
+  await seed(page, { ...base, teams: [...base.teams, undecided] });
+  await page.goto('/settings/calendar');
+  const box = page.getByTestId('undecided-move');
+  await expect(box).toContainText('팀 미정 2');
+  // 등록한 팀은 눌러서 고른다 ('블핑'이라고 적어도 블랙핑크)
+  await box.getByLabel('바꿀 팀 이름').fill('블핑');
+  await box.getByRole('button', { name: '2개를 블랙핑크로 바꾸기' }).click();
+  await page.getByRole('button', { name: '바꾸기', exact: true }).click();
+  await expect(page.getByText('팀 미정 2개를 블랙핑크로 바꿨어요')).toBeVisible();
+  await expect(box).toHaveCount(0);
+  const data = await readData(page);
+  expect(data.records.map((record) => record.teamId)).toEqual(['team-a', 'team-a', 'team-a']);
+  expect(data.teams.map((team) => team.name)).not.toContain('팀 미정');
+});

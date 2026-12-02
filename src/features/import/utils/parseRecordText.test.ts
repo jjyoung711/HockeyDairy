@@ -228,3 +228,20 @@ describe('괄호 메모', () => {
     expect(result.inputs[0]).toMatchObject({ kind: 'training', teamId: 'qu', memo: '3(팬츠!!!!!!!)' });
   });
 });
+
+describe('보는 일정·붙여 쓴 팀 이름·강릉 하키', () => {
+  it('관람·직관·중계·올림픽 하키는 팀 이름이 있어도 넣지 않는다', () => {
+    const result = parse(['2026/2/1 팀미정 올림픽 하키 관람', '2026/2/2 블랙핑크 하키 중계', '2026/2/3 하키 라이브', '2026/2/4 퀸즈 직관'].join('\n'));
+    expect(result.rows.map((row) => (row.status === 'error' ? row.reason : row.status))).toEqual(['하키 일정이 아니에요', '하키 일정이 아니에요', '하키 일정이 아니에요', '하키 일정이 아니에요']);
+  });
+
+  it("'퀸즈하키'·'블핑하키'는 팀 미정이 아니라 그 팀, '강릉 하키'는 블랙핑크 2시간 훈련", () => {
+    const result = parse(['2026/3/10 퀸즈하키', '2026/3/11 블핑하키', '2026/3/12 강릉 하키', '2026/3/13 강릉하키 1시간'].join('\n'));
+    expect(result.rows.map((row) => (row.status === 'ready' ? [row.team.name, row.input.kind, row.input.totalMinutes] : row.status))).toEqual([
+      ['퀸즈', 'training', 60],
+      ['블랙핑크', 'training', 90],
+      ['블랙핑크', 'training', 120],
+      ['블랙핑크', 'training', 60],
+    ]);
+  });
+});

@@ -145,6 +145,7 @@ export function HockeyDataProvider({ children, storage = defaultStorage }: { chi
       deleteRecord: (recordId) => runMutation((data) => mutations.deleteRecord(data, recordId)),
       importRecords: (inputs, newTeams) => runMutation((data) => mutations.importRecords(data, inputs, context(), newTeams)),
       deleteRecords: (recordIds, teamIds) => runMutation((data) => mutations.deleteRecords(data, recordIds, teamIds)),
+      moveTeamRecords: (fromTeamIds, target) => runMutation((data) => mutations.moveTeamRecords(data, fromTeamIds, target, context())),
       replaceAllData: (next) =>
         runMutation(() => {
           const checked = parseAppData(next);

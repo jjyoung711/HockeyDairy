@@ -18,6 +18,7 @@ import {
   SKILL_TEXT,
   spaceOut,
   tournamentOf,
+  watchingOnly,
   withoutBracketMemo,
   wordsOf,
 } from './hockeyWords';
@@ -515,7 +516,8 @@ export function calendarToLines(files: readonly CalendarFile[], options: { teams
       const hockey = isHockeyTitle(summary, options.teams) || (calendarTeam !== null && isHockeyTitle(`${calendarTeam.name} ${summary}`, options.teams));
       // 하키인지 애매한 일정(경기·훈련·점수·팀 이름 같은 말이 있는데 하키로 보기 어려운 것)은
       // 넣을지 사람이 고르도록 '[확인]'을 붙여 같이 보낸다. 아무 힌트도 없는 일정은 뺀다
-      const doubtful = !hockey && hockeyHint(summary, options.teams) && !OTHER_SPORT.test(summary);
+      // 보는 일정(관람·직관·중계·올림픽 하키…)은 애매한 일정으로도 올리지 않는다
+      const doubtful = !hockey && hockeyHint(summary, options.teams) && !OTHER_SPORT.test(summary) && !watchingOnly(summary);
       const expanded = expandDates(event, options.today);
       future += expanded.future;
       const skip = event.rrule ? moved.get(event.uid) : undefined;
@@ -527,13 +529,13 @@ export function calendarToLines(files: readonly CalendarFile[], options: { teams
         ignored += 1;
         // 하키·내 팀·대회 이름이 있는데 빼는 말(회식·직관·장비…) 때문에 뺀 일정은 이유와 같이 남긴다
         const word = excludeReason(summary);
-        if (word && (CALENDAR_HOCKEY.test(summary) || ownTeam || cup)) {
+        if (word && !watchingOnly(summary) && (CALENDAR_HOCKEY.test(summary) || ownTeam || cup)) {
           for (const date of dates) excluded.push({ date, key: keyOf(date), title: event.summary, time, minutes, word });
         }
         continue;
       }
-      // 제목에 팀이 없으면 캘린더 이름의 팀
-      const filler = ownTeam || doubtful ? null : calendarTeam;
+      // 제목에 팀이 없으면 캘린더 이름의 팀, 그것도 없으면 대회·장소의 팀 (강릉 하키 → 블랙핑크)
+      const filler = ownTeam || doubtful ? null : (calendarTeam ?? teamNamed(cup?.team ?? null));
       // 내 팀이 아닌 하키팀 이름이 있으면 경기로 다시 적는다
       const title = (doubtful ? null : matchTitle(summary, options.teams, ownTeam, filler !== null)) ?? summary;
       // 시간: 경기는 1시간, 등록한 팀의 훈련은 그 팀 기본 시간(줄에 적지 않는다), 그 밖의 훈련은 캘린더 일정 길이
@@ -541,7 +543,7 @@ export function calendarToLines(files: readonly CalendarFile[], options: { teams
       const hasOwnTime = /\d\s*(?:시간|분)/u.test(title);
       const match = looksLikeMatch(title) || cup?.kind === 'match';
       const knownTeam = ownTeam ?? filler ?? teamNamed(cup?.team ?? null);
-      const timeText = hasOwnTime ? undefined : match ? `${MATCH_DEFAULT_MINUTES / 60}시간` : knownTeam ? undefined : minutes ? `${minutes}분` : undefined;
+      const timeText = hasOwnTime ? undefined : match ? `${MATCH_DEFAULT_MINUTES / 60}시간` : cup?.minutes ? `${cup.minutes}분` : knownTeam ? undefined : minutes ? `${minutes}분` : undefined;
       for (const date of dates) {
         const same = `${date}|${time ?? ''}|${compactKey(event.summary)}`;
         if (sameEvent.has(same)) continue;

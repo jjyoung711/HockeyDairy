@@ -182,3 +182,48 @@ export function deleteRecord(data: AppData, recordId: RecordId): MutationOutcome
   if (!existing) return fail('이미 삭제된 기록이에요.');
   return { ok: true, value: existing, data: { ...data, records: data.records.filter((record) => record.id !== recordId) } };
 }
+
+/**
+ * 팀 미정 기록을 한 번에 한 팀으로 옮긴다. 옮길 팀이 없으면 그 이름으로 새로 만든다.
+ * 옮긴 기록은 사람이 고친 것으로 보아(updatedAt) 캘린더가 다시 바꾸지 않는다. 비게 된 팀(팀 미정)은 지운다.
+ */
+export function moveTeamRecords(
+  data: AppData,
+  fromTeamIds: readonly TeamId[],
+  target: { teamId: TeamId } | { input: TeamInput },
+  context: MutationContext,
+): MutationOutcome<{ team: Team; moved: number }> {
+  const from = new Set(fromTeamIds);
+  let teams: Team[] = [...data.teams];
+  let team: Team | undefined;
+  if ('teamId' in target) {
+    team = teams.find((item) => item.id === target.teamId);
+    if (!team) return fail('옮길 팀을 찾지 못했어요.');
+    if (from.has(team.id)) return fail('다른 팀을 골라 주세요.');
+  } else {
+    const error = validateTeamInput(target.input, teams);
+    if (error) return fail(error);
+    if (teams.length >= DATA_LIMITS.maxTeams + from.size) return fail(`팀은 최대 ${DATA_LIMITS.maxTeams}개까지 등록할 수 있어요.`);
+    team = {
+      id: context.createId(),
+      name: normalizeName(target.input.name),
+      color: target.input.color.toLowerCase(),
+      icon: target.input.icon,
+      defaultMinutes: target.input.defaultMinutes,
+      active: true,
+      createdAt: context.now,
+    };
+    teams.push(team);
+  }
+  const targetId = team.id;
+  let moved = 0;
+  const records = data.records.map((record) => {
+    if (!from.has(record.teamId)) return record;
+    moved += 1;
+    return { ...record, teamId: targetId, updatedAt: context.now };
+  });
+  if (moved === 0) return fail('옮길 기록이 없어요.');
+  // 비게 된 팀은 지운다
+  teams = teams.filter((item) => !from.has(item.id) || records.some((record) => record.teamId === item.id));
+  return { ok: true, value: { team, moved }, data: { ...data, teams, records } };
+}

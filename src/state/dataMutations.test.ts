@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyAppData, type AppData } from '../domain/types';
-import { completeOnboarding, deleteRecord, importRecords, saveRecord, setTeamActive, updateTeam } from './dataMutations';
+import { completeOnboarding, deleteRecord, importRecords, moveTeamRecords, saveRecord, setTeamActive, updateTeam } from './dataMutations';
 
 let counter = 0;
 const context = { now: '2026-11-27T00:00:00.000Z', createId: () => `id-${(counter += 1)}` };
@@ -96,5 +96,41 @@ describe('dataMutations', () => {
     const broken = importRecords(data, [good, { ...good, teamId: 'nope' }], context);
     expect(broken.ok).toBe(false);
     expect(importRecords(data, [], context).ok).toBe(false);
+  });
+});
+
+describe('팀 미정 한 번에 옮기기', () => {
+  const ctx = { now: '2026-12-02T00:00:00.000Z', createId: (() => { let n = 0; return () => `id-${++n}`; })() };
+  const base = {
+    schemaVersion: 1 as const,
+    onboarded: true,
+    user: { name: '정지영' },
+    teams: [
+      { id: 'bp', name: '블랙핑크', color: '#ee7fac', icon: 'heart' as const, defaultMinutes: 80, active: true, createdAt: '' },
+      { id: 'un', name: '팀 미정', color: '#8a94a6', icon: 'circle' as const, defaultMinutes: 90, active: true, createdAt: '' },
+    ],
+    records: [
+      { id: 'r1', kind: 'training' as const, date: '2024-03-01', teamId: 'un', totalMinutes: 90, memo: '하키', skillMinutes: {}, createdAt: 'a', updatedAt: 'a' },
+      { id: 'r2', kind: 'match' as const, date: '2024-03-02', teamId: 'un', totalMinutes: 60, memo: '', opponentName: '상대 미정', myScore: null, opponentScore: null, createdAt: 'b', updatedAt: 'b' },
+      { id: 'r3', kind: 'training' as const, date: '2024-03-03', teamId: 'bp', totalMinutes: 80, memo: '', skillMinutes: {}, createdAt: 'c', updatedAt: 'c' },
+    ],
+  };
+  it('등록한 팀으로 옮기고, 비게 된 팀 미정은 지운다 (메모·시간은 그대로)', () => {
+    const result = moveTeamRecords(base as never, ['un'], { teamId: 'bp' }, ctx);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.value.moved).toBe(2);
+    expect(result.data.teams.map((team) => team.name)).toEqual(['블랙핑크']);
+    expect(result.data.records.map((record) => [record.id, record.teamId, record.totalMinutes, record.memo])).toEqual([
+      ['r1', 'bp', 90, '하키'],
+      ['r2', 'bp', 60, ''],
+      ['r3', 'bp', 80, ''],
+    ]);
+    expect(result.data.records[0]?.updatedAt).toBe(ctx.now);
+  });
+  it('없는 팀 이름이면 새 팀을 만들어 옮긴다', () => {
+    const result = moveTeamRecords(base as never, ['un'], { input: { name: '하미자', color: '#ee7fac', icon: 'heart', defaultMinutes: 90 } }, ctx);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.data.teams.map((team) => team.name)).toEqual(['블랙핑크', '하미자']);
+    expect(result.data.records.filter((record) => record.teamId === result.value.team.id)).toHaveLength(2);
   });
 });

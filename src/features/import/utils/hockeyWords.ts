@@ -33,6 +33,8 @@ export interface TournamentRule {
   pattern: RegExp;
   team: string | null;
   kind: 'match' | 'training';
+  /** 훈련 시간(분)이 정해져 있으면 (팀 기본 시간 대신) */
+  minutes?: number;
 }
 export const TOURNAMENT_RULES: readonly TournamentRule[] = [
   { label: '레이디스컵', pattern: /레이디스\s*컵/u, team: '블랙핑크', kind: 'match' },
@@ -42,6 +44,8 @@ export const TOURNAMENT_RULES: readonly TournamentRule[] = [
   // 아이스박스(물건)와 헷갈리지 않게 대회·경기 같은 말이 붙을 때만
   { label: '아이스박스 대회', pattern: /아이스\s*박스\s*(?:대회|경기|컵|리그|예선|본선|결승|준결승)/u, team: null, kind: 'match' },
   { label: '목동하키', pattern: /목동\s*하키/u, team: '퀸즈', kind: 'training' },
+  // 블랙핑크가 강릉에 가서 2시간 훈련
+  { label: '강릉 하키', pattern: /강릉\s*(?:아이스\s*)?하키/u, team: '블랙핑크', kind: 'training', minutes: 120 },
 ];
 
 /** 제목에 있는 대회·리그 (없으면 null) */
@@ -67,7 +71,7 @@ export const NOT_HOCKEY = new RegExp(
     // 다른 훈련
     '\\bPT\\b|헬스|크로스핏|예비군|민방위|소방|대피|훈련소|훈련병|입소|면회',
     // 보러 가기
-    '직관|관람|중계|시청|응원|보러|보기|티켓|예매|NHL|KHL|AHL',
+    '직관|관람|관전|중계|라이브|\\blive\\b|시청|응원|보러|보기|구경|올림픽(?!\\s*공원)|하이라이트|스트리밍|티켓|예매|NHL|KHL|AHL',
     // 사기·돈·물건
     '구매|쇼핑|주문|사러|사기|배송|택배|반품|환불|수리|연마|갈기|정산|입금|송금|회비|레슨비|등록비|결제|굿즈|중고|당근|장비|용품',
     // 신청·공지 같은 일
@@ -136,6 +140,15 @@ export function isAllowedWord(word: string): boolean {
 /** 하키와 상관없는 일정인지 (어디서 왔든 무조건 뺀다) */
 /** 가족의 하키 (아들 하키 훈련 등): 내 기록이 아니다 */
 export const FAMILY_WORD = /^(?:아들|딸|아이|애들|조카|동생|남편|아내|와이프|애기|아기)(?:이|의|네|랑|과|와|이랑)?$/u;
+
+/** 보는 일정(관람·직관·중계·라이브·올림픽 하키…): 내가 운동한 게 아니라 애매한 일정·빠진 일정에도 올리지 않는다 */
+const WATCH_WORD = /관람|관전|직관|중계|라이브|\blive\b|시청|응원|보러|구경|올림픽(?!\s*공원)|하이라이트|스트리밍|NHL|KHL|AHL/iu;
+/** 직접 한 운동이라는 말 ('하키 훈련 후 올림픽 응원'은 보는 일정만은 아니다) */
+const EXERCISE_WORD = /훈련|연습|레슨|강습/u;
+export function watchingOnly(rawTitle: string): boolean {
+  const title = spaceOut(rawTitle);
+  return WATCH_WORD.test(title) && !EXERCISE_WORD.test(title);
+}
 
 /** 일정을 뺀 까닭이 된 말 (없으면 null) */
 export function excludeReason(rawTitle: string): string | null {

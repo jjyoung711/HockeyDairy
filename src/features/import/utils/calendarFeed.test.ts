@@ -234,6 +234,37 @@ describe('캘린더 자동 연결', () => {
     expect(undecided.input).toMatchObject({ kind: 'training', teamId: undecided.newTeam?.id, totalMinutes: 95, memo: '하키 회식' });
   });
 
+  it('예전 규칙으로 팀 미정이 된 기록(퀸즈하키·강릉 하키)은 손대지 않았으면 그 팀으로 옮긴다', () => {
+    const allTeams = [...teams, { id: 'team-q', name: '퀸즈', color: '#6a4ce2', icon: 'crown', defaultMinutes: 80, active: true, createdAt: '' } as Team, { id: 'undecided', name: '팀 미정', color: '#8a94a6', icon: 'circle', defaultMinutes: 90, active: true, createdAt: '' } as Team];
+    const records = [
+      // 캘린더가 넣은 기록 (이어짐)
+      { id: 'linked', kind: 'training', date: '2026-11-01', teamId: 'undecided', totalMinutes: 90, memo: '퀸즈하키', skillMinutes: {}, createdAt: 's', updatedAt: 's' },
+      // 복원 화면으로 넣은 기록 (이어지지 않음)
+      { id: 'review', kind: 'training', date: '2026-11-02', teamId: 'undecided', totalMinutes: 120, memo: '강릉 하키', skillMinutes: {}, createdAt: 'r', updatedAt: 'r' },
+      // 사용자가 고친 기록은 그대로
+      { id: 'edited', kind: 'training', date: '2026-11-03', teamId: 'undecided', totalMinutes: 90, memo: '내 메모', skillMinutes: {}, createdAt: 'e', updatedAt: 'user' },
+    ] as HockeyRecord[];
+    const feed = {
+      seen: [],
+      events: {
+        'a@2026-11-01': { line: '2026/11/1 퀸즈하키 90분', recordId: 'linked', stamp: 's' },
+        'b@2026-11-02': { line: '2026/11/2 강릉 하키 120분' },
+        'c@2026-11-03': { line: '2026/11/3 퀸즈하키 90분', recordId: 'edited', stamp: 'old' },
+      },
+    };
+    const text = ics([
+      ['20261101', '퀸즈하키', '213000', 'a'],
+      ['20261102', '강릉 하키', '220000', 'b'],
+      ['20261103', '퀸즈하키', '213000', 'c'],
+    ]);
+    const plan = planFeedSync(text, { teams: allTeams, records }, feed, '2026-11-30');
+    expect(plan.parsed.readyCount).toBe(0);
+    expect(plan.updates.map((update) => [update.recordId, update.input.teamId, update.input.totalMinutes, update.input.memo])).toEqual([
+      ['linked', 'team-q', 90, '퀸즈하키'],
+      ['review', 'team-a', 120, '강릉 하키'],
+    ]);
+  });
+
   it('예전 규칙으로 들어온 교회 예배 기록을 찾아 준다 (손대지 않은 것만, 하키 기록은 그대로)', () => {
     const records = [
       { id: 'church-1', kind: 'match', date: '2026-11-22', teamId: 'undecided', totalMinutes: 60, memo: '예배 주일', opponentName: '상대 미정', myScore: null, opponentScore: null, createdAt: 'a', updatedAt: 'a' },

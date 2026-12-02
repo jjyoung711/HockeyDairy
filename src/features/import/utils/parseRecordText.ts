@@ -6,7 +6,7 @@ import { daysInMonth, isSupportedYear, pad2, type LocalDateKey } from '../../../
 import { findSameName, nameKey, normalizeName } from '../../../utils/text';
 import { guessTeamInput, isUndecidedTeamName, UNDECIDED_TEAM_NAME } from '../../../domain/teamGuess';
 import { canonicalTeamName, opponentDirectoryNames, shortNamesOf } from '../../../domain/teamDirectory';
-import { CALENDAR_HOCKEY, excludedTitle, genericOnly, SCORE_NUMBER, spaceOut, tournamentOf } from './hockeyWords';
+import { CALENDAR_HOCKEY, excludedTitle, genericOnly, SCORE_NUMBER, spaceOut, tournamentOf, watchingOnly } from './hockeyWords';
 
 export { SCORE_NUMBER, spaceOut } from './hockeyWords';
 
@@ -110,8 +110,8 @@ export function namePattern(name: string, suffix = ''): RegExp {
   return pattern;
 }
 
-/** 이름 바로 뒤에 붙여 써도 되는 말 ('블랙핑크훈련', '블랙핑크3:0', '블랙핑크vs트리걸스') */
-const GLUED_AFTER = '훈련|경기|연습|레슨|시합|게임|vs|\\d';
+/** 이름 바로 뒤에 붙여 써도 되는 말 ('블랙핑크훈련', '블랙핑크3:0', '블랙핑크vs트리걸스', '퀸즈하키', '블핑아이스하키') */
+const GLUED_AFTER = '훈련|경기|연습|레슨|시합|게임|아이스\\s*하키|하키|hockey|vs|\\d';
 
 function buildNamePattern(name: string, suffix: string): RegExp {
   // 이름 안의 띄어쓰기는 있어도 없어도 된다 ('블랙 핑크' = '블랙핑크'). 줄여 부르는 이름도 같은 팀 ('블핑' = 블랙핑크)
@@ -402,8 +402,9 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
     let found: { team: Team; start: number; end: number } | null = findTeam(rest, teamPatterns);
     // 등록되지 않은 팀 이름: 새 팀으로 만들거나 팀 미정으로 (원래 이름은 메모에 남긴다)
     let memoPrefix = '';
-    // 등록한 팀이 없는 줄은 하키와 상관없는 말(대회·예배·회식·직관…)이 있으면 받지 않는다
-    if (!found && excludedTitle(rest)) {
+    // 등록한 팀이 없는 줄은 하키와 상관없는 말(대회·예배·회식·직관…)이 있으면 받지 않는다.
+    // 보는 일정(관람·직관·중계·올림픽 하키…)은 팀 이름이 있어도 받지 않는다
+    if ((!found && excludedTitle(rest)) || watchingOnly(rest)) {
       error('하키 일정이 아니에요', { date: date.key, title });
       continue;
     }
@@ -451,8 +452,8 @@ export function parseRecordText(text: string, options: ImportOptions): ImportPar
       continue;
     }
     rest = time.rest;
-    // 시간을 안 적었으면 팀 기본 시간 (경기는 아래에서 1시간으로)
-    let totalMinutes = time.minutes ?? team.defaultMinutes;
+    // 시간을 안 적었으면 팀 기본 시간, 시간이 정해진 대회·장소면 그 시간 (경기는 아래에서 1시간으로)
+    let totalMinutes = time.minutes ?? cup?.minutes ?? team.defaultMinutes;
     const notes: string[] = [];
     if (fallback) notes.push('팀 이름 없는 하키 일정');
     else if (cupTeam && cup) notes.push(cup.team && nameKey(cupTeam.name) === nameKey(cup.team) ? `${cup.label} → ${cupTeam.name}` : '팀 이름 없는 하키 일정');
