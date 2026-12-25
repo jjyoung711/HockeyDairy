@@ -4,14 +4,17 @@ import { Button } from '../components/ui/Button';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { Icon } from '../components/ui/Icon';
 import { PageHeader } from '../components/ui/PageHeader';
+import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { useToast } from '../components/ui/Toast';
 import {
   CALENDAR_FEED_ENABLED,
   FEED_CHANGED,
   fetchFeedText,
   feedLines,
+  isNaverFeed,
   missedRecordInput,
   normalizeFeedUrl,
+  normalizeNaverId,
   planFeedSync,
   readFeed,
   staleFeedRecords,
@@ -49,6 +52,7 @@ function useFeed(): CalendarFeed | null {
 }
 
 function sourceName(url: string): string {
+  if (isNaverFeed(url)) return '네이버 캘린더';
   const host = new URL(url).hostname;
   if (host.endsWith('icloud.com')) return '아이폰 캘린더';
   if (host.startsWith('outlook')) return '아웃룩 캘린더';
@@ -75,10 +79,13 @@ export function CalendarSyncPage() {
   const feed = useFeed();
   const syncNow = useCalendarFeedSync({ auto: false });
 
+  const [source, setSource] = useState<'url' | 'naver'>('url');
   const [address, setAddress] = useState('');
+  const [naverId, setNaverId] = useState('');
+  const [naverPassword, setNaverPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'connect' | 'sync' | 'past' | null>(null);
-  const [found, setFound] = useState<{ url: string; plan: FeedSyncPlan } | null>(null);
+  const [found, setFound] = useState<{ url: string; password?: string; plan: FeedSyncPlan } | null>(null);
   // 예전 규칙으로 들어온 하키 아닌 일정(교회 예배 등)
   const stale = useMemo(() => (feed ? staleFeedRecords(feed, data) : []), [feed, data]);
   const [cleanOpen, setCleanOpen] = useState(false);
@@ -129,21 +136,23 @@ export function CalendarSyncPage() {
   };
 
   const connect = async () => {
-    const checked = normalizeFeedUrl(address);
-    if (!checked.ok) {
-      setError(checked.error);
+    const naver = source === 'naver';
+    const checked = naver ? normalizeNaverId(naverId) : normalizeFeedUrl(address);
+    const password = naver ? naverPassword.replace(/\s+/g, '') : undefined;
+    if (!checked.ok || (naver && !password)) {
+      setError(checked.ok ? '애플리케이션 비밀번호를 넣어 주세요.' : checked.error);
       return;
     }
     setError(null);
     setBusy('connect');
     try {
-      const text = await fetchFeedText(checked.url);
+      const text = await fetchFeedText(checked.url, password);
       const plan = planFeedSync(text, data, { seen: [], events: {} }, todayDateKey());
       if (plan.freshLines.length === 0) {
-        finish(checked.url, plan, false);
+        finish(checked.url, plan, false, password);
         return;
       }
-      setFound({ url: checked.url, plan });
+      setFound({ url: checked.url, password, plan });
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : '캘린더를 받아 오지 못했어요.');
     } finally {
@@ -152,13 +161,15 @@ export function CalendarSyncPage() {
   };
 
   /** 연결을 저장한다. 지금 본 지난 일정은 '본 것'으로 남겨, 앞으로는 새 일정만 저절로 들어온다. */
-  const finish = (url: string, plan: FeedSyncPlan, reviewPast: boolean) => {
+  const finish = (url: string, plan: FeedSyncPlan, reviewPast: boolean, password?: string) => {
     const now = new Date().toISOString();
     // '지난 일정은 빼고 앞으로만'이면 오늘부터의 일정만 저절로 넣고, 빠진 일정 목록에도 지난 일정은 올리지 않는다
     // 미리 보고 넣으면 넣은 뒤 다음 확인 때 빠진 일정을 다시 센다
-    writeFeed({ url, seen: [], events: plan.events, from: reviewPast ? null : todayDateKey(), missed: [], lastSync: now, lastAttempt: now, lastError: null });
+    writeFeed({ url, ...(password ? { password } : {}), seen: [], events: plan.events, from: reviewPast ? null : todayDateKey(), missed: [], lastSync: now, lastAttempt: now, lastError: null });
     setFound(null);
     setAddress('');
+    setNaverId('');
+    setNaverPassword('');
     if (reviewPast) {
       writeImportDraft(plan.freshLines.join('\n'));
       addScheduleLines(plan.freshLines);
@@ -182,7 +193,7 @@ export function CalendarSyncPage() {
     if (!feed) return;
     setBusy('past');
     try {
-      const lines = feedLines(await fetchFeedText(feed.url), data.teams, todayDateKey());
+      const lines = feedLines(await fetchFeedText(feed.url, feed.password), data.teams, todayDateKey());
       if (lines.length === 0) {
         toast.show('지난 하키 일정이 없어요.');
         return;
@@ -269,48 +280,111 @@ export function CalendarSyncPage() {
           {found.plan.parsed.skippedCount > 0 ? <p className="sync-status-time">이미 앱에 있는 {found.plan.parsed.skippedCount}개는 빼요</p> : null}
           <div className="sync-actions">
             {found.plan.parsed.inputs.length > 0 ? (
-              <Button block onClick={() => finish(found.url, found.plan, true)}>
+              <Button block onClick={() => finish(found.url, found.plan, true, found.password)}>
                 {found.plan.parsed.inputs.length}개 미리 보고 넣기
               </Button>
             ) : null}
-            <Button block variant="secondary" onClick={() => finish(found.url, found.plan, false)}>
+            <Button block variant="secondary" onClick={() => finish(found.url, found.plan, false, found.password)}>
               지난 일정은 빼고 앞으로만
             </Button>
           </div>
         </section>
       ) : (
         <section className="section">
-          <div className="field">
-            <label className="field-label" id="sync-url-label" htmlFor="sync-url">
-              캘린더 주소
-            </label>
-            <input
-              id="sync-url"
-              className="input"
-              type="url"
-              inputMode="url"
-              autoComplete="off"
-              autoCapitalize="off"
-              spellCheck={false}
-              placeholder="webcal://… 또는 https://…/basic.ics"
-              value={address}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? 'sync-url-error' : undefined}
-              onChange={(event) => setAddress(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-                  event.preventDefault();
-                  void connect();
-                }
-              }}
-            />
-            {error ? (
-              <p className="field-error" id="sync-url-error" role="alert">
-                {error}
-              </p>
-            ) : null}
-          </div>
-          <Button block busy={busy === 'connect'} disabled={!address.trim() || busy !== null || !CALENDAR_FEED_ENABLED} onClick={() => void connect()}>
+          <SegmentedControl
+            ariaLabel="캘린더 종류"
+            value={source}
+            onChange={(value) => {
+              setSource(value);
+              setError(null);
+            }}
+            options={[
+              { value: 'url', label: '구글·아이폰' },
+              { value: 'naver', label: '네이버' },
+            ]}
+          />
+          {source === 'url' ? (
+            <div className="field">
+              <label className="field-label" id="sync-url-label" htmlFor="sync-url">
+                캘린더 주소
+              </label>
+              <input
+                id="sync-url"
+                className="input"
+                type="url"
+                inputMode="url"
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                placeholder="webcal://… 또는 https://…/basic.ics"
+                value={address}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? 'sync-url-error' : undefined}
+                onChange={(event) => setAddress(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    void connect();
+                  }
+                }}
+              />
+              {error ? (
+                <p className="field-error" id="sync-url-error" role="alert">
+                  {error}
+                </p>
+              ) : null}
+            </div>
+          ) : (
+            <>
+              <div className="field">
+                <label className="field-label" htmlFor="sync-naver-id">
+                  네이버 아이디
+                </label>
+                <input
+                  id="sync-naver-id"
+                  className="input"
+                  type="text"
+                  autoComplete="username"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  value={naverId}
+                  onChange={(event) => setNaverId(event.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label className="field-label" htmlFor="sync-naver-password">
+                  애플리케이션 비밀번호
+                </label>
+                <input
+                  id="sync-naver-password"
+                  className="input"
+                  type="password"
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  value={naverPassword}
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby="sync-naver-hint"
+                  onChange={(event) => setNaverPassword(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                      event.preventDefault();
+                      void connect();
+                    }
+                  }}
+                />
+                <p className="field-hint" id="sync-naver-hint">
+                  네이버 내정보 › 보안설정 › 2단계 인증 › 애플리케이션 비밀번호
+                </p>
+                {error ? (
+                  <p className="field-error" role="alert">
+                    {error}
+                  </p>
+                ) : null}
+              </div>
+            </>
+          )}
+          <Button block busy={busy === 'connect'} disabled={(source === 'url' ? !address.trim() : !naverId.trim() || !naverPassword.trim()) || busy !== null || !CALENDAR_FEED_ENABLED} onClick={() => void connect()}>
             연결
           </Button>
 

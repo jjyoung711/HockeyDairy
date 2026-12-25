@@ -41,7 +41,7 @@ export default defineConfig(({ mode }) => ({
     port: 4173,
   },
   test: {
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'tests/unit/**/*.test.mjs'],
     environment: 'node',
   },
 }));

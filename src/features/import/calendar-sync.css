@@ -223,3 +223,8 @@
 .undecided-move .chip:not([aria-pressed='true']) {
   background: #fff;
 }
+
+/* 구글·아이폰 / 네이버 고르기 */
+.sync-page .segmented {
+  margin-bottom: 20px;
+}

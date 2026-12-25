@@ -214,3 +214,47 @@ test('앱을 열면 바로 전에 확인했어도 캘린더를 다시 보고, �
   await expect(page.getByText('캘린더에서 기록 1개를 가져왔어요')).toBeVisible();
   await expect(page.locator('[data-date="2026-11-27"] .cal-chip')).toHaveCount(1);
 });
+
+test('네이버 캘린더: 아이디·애플리케이션 비밀번호로 연결하면 이 기기에 남겨 두고, 다시 확인할 때도 같이 보낸다', async ({ page }) => {
+  await seed(page, appData());
+  const posted: unknown[] = [];
+  let calendar = ics([['20250901', '블랙핑크 훈련']]);
+  await page.route('**/api/calendar', async (route) => {
+    const body = route.request().postDataJSON() as { password?: string };
+    posted.push(body);
+    if (body.password !== 'ABCD1234EFGH') return route.fulfill({ status: 401, contentType: 'text/plain', body: '네이버 아이디나 애플리케이션 비밀번호가 맞지 않아요.' });
+    await route.fulfill({ status: 200, contentType: 'text/calendar', body: calendar });
+  });
+
+  await page.goto('/settings/calendar');
+  await page.getByRole('radio', { name: '네이버' }).click();
+  await page.getByLabel('네이버 아이디').fill('HockeyFan@naver.com');
+  await page.getByLabel('애플리케이션 비밀번호').fill('wrong');
+  await page.getByRole('button', { name: '연결', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText('네이버 아이디나 애플리케이션 비밀번호가 맞지 않아요.');
+
+  await page.getByLabel('애플리케이션 비밀번호').fill('ABCD 1234 EFGH');
+  await page.getByRole('button', { name: '연결', exact: true }).click();
+  expect(posted.at(-1)).toEqual({ provider: 'naver', id: 'hockeyfan', password: 'ABCD1234EFGH' });
+  await page.getByTestId('sync-found').getByRole('button', { name: '지난 일정은 빼고 앞으로만' }).click();
+  await expect(page.getByTestId('sync-connected')).toContainText('네이버 캘린더 연결됨');
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('hockey-journal:calendar-feed') ?? 'null'));
+  expect(stored).toMatchObject({ url: 'naver:hockeyfan', password: 'ABCD1234EFGH' });
+
+  // 오늘 새 일정이 생기면 지금 확인으로 들어온다 (비밀번호를 같이 보낸다)
+  const today = await page.evaluate(() => {
+    const now = new Date();
+    return `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+  });
+  calendar = ics([
+    ['20250901', '블랙핑크 훈련'],
+    [today, '블랙핑크 훈련'],
+  ]);
+  await page.getByRole('button', { name: '지금 확인' }).click();
+  await expect.poll(async () => (await readData(page)).records.length).toBe(1);
+  expect(posted.at(-1)).toEqual({ provider: 'naver', id: 'hockeyfan', password: 'ABCD1234EFGH' });
+
+  // 연결을 끊으면 비밀번호도 지운다
+  await page.getByRole('button', { name: '연결 끊기' }).click();
+  expect(await page.evaluate(() => localStorage.getItem('hockey-journal:calendar-feed'))).toBeNull();
+});

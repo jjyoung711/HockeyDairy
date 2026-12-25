@@ -291,3 +291,14 @@ describe('캘린더 자동 연결', () => {
     expect(feedDue(feed('2026-11-30T11:58:59Z'), now)).toBe(true);
   });
 });
+
+describe('네이버 아이디', () => {
+  it("아이디만 받고 '@naver.com'은 떼고 소문자로, 이상한 글자는 받지 않는다", async () => {
+    const { normalizeNaverId, isNaverFeed } = await import('./calendarFeed');
+    expect(normalizeNaverId(' HockeyFan@naver.com ')).toEqual({ ok: true, url: 'naver:hockeyfan' });
+    expect(normalizeNaverId('')).toMatchObject({ ok: false });
+    expect(normalizeNaverId('a b')).toMatchObject({ ok: false, error: '네이버 아이디 모양이 아니에요.' });
+    expect(isNaverFeed('naver:hockeyfan')).toBe(true);
+    expect(isNaverFeed('https://calendar.google.com/calendar/ical/x/basic.ics')).toBe(false);
+  });
+});

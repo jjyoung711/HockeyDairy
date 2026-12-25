@@ -29,7 +29,10 @@ export const FEED_POLL_MS = 5 * 60 * 1000;
 const MAX_SEEN = 5000;
 
 export interface CalendarFeed {
+  /** 구독 주소, 네이버는 'naver:아이디' */
   url: string;
+  /** 네이버 애플리케이션 비밀번호 (이 기기에만 둔다) */
+  password?: string;
   /** 마지막으로 잘 받아 온 때 (ISO) */
   lastSync: string | null;
   /** 마지막으로 받아 오려고 한 때 (실패해도) */
@@ -96,6 +99,17 @@ export function normalizeFeedUrl(raw: string): { ok: true; url: string } | { ok:
   return { ok: true, url: url.toString() };
 }
 
+/** 네이버 캘린더는 구독 주소가 없어 아이디 + 애플리케이션 비밀번호(CalDAV)로 받는다 */
+const NAVER_FEED = 'naver:';
+export const isNaverFeed = (url: string) => url.startsWith(NAVER_FEED);
+
+export function normalizeNaverId(raw: string): { ok: true; url: string } | { ok: false; error: string } {
+  const id = raw.trim().replace(/@naver\.com$/i, '');
+  if (!id) return { ok: false, error: '네이버 아이디를 넣어 주세요.' };
+  if (!/^[a-z0-9_-]{1,40}$/i.test(id)) return { ok: false, error: '네이버 아이디 모양이 아니에요.' };
+  return { ok: true, url: `${NAVER_FEED}${id.toLowerCase()}` };
+}
+
 export function readFeed(): CalendarFeed | null {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -104,6 +118,7 @@ export function readFeed(): CalendarFeed | null {
     if (typeof value.url !== 'string' || !value.url) return null;
     return {
       url: value.url,
+      ...(typeof value.password === 'string' && value.password ? { password: value.password } : {}),
       lastSync: typeof value.lastSync === 'string' ? value.lastSync : null,
       lastAttempt: typeof value.lastAttempt === 'string' ? value.lastAttempt : null,
       lastError: typeof value.lastError === 'string' ? value.lastError : null,
@@ -178,11 +193,18 @@ export function writeFeed(feed: CalendarFeed | null) {
 export const FEED_CHANGED = 'hockey-journal:calendar-feed-changed';
 
 /** 캘린더 파일을 받아 온다 (웹앱의 /api/calendar 를 거쳐) */
-export async function fetchFeedText(url: string, fetcher: typeof fetch = fetch): Promise<string> {
+export async function fetchFeedText(url: string, password?: string, fetcher: typeof fetch = fetch): Promise<string> {
   if (!CALENDAR_FEED_ENABLED) throw new Error('캘린더 자동 연결은 홈 화면 웹앱에서만 돼요.');
   let response: Response;
   try {
-    response = await fetcher(`${CALENDAR_PROXY}?url=${encodeURIComponent(url)}`, { cache: 'no-store' });
+    response = isNaverFeed(url)
+      ? await fetcher(CALENDAR_PROXY, {
+          method: 'POST',
+          cache: 'no-store',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ provider: 'naver', id: url.slice(NAVER_FEED.length), password: password ?? '' }),
+        })
+      : await fetcher(`${CALENDAR_PROXY}?url=${encodeURIComponent(url)}`, { cache: 'no-store' });
   } catch {
     throw new Error('인터넷에 연결되지 않았어요. 잠시 뒤에 다시 해 주세요.');
   }

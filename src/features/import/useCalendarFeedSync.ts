@@ -39,7 +39,7 @@ export function useCalendarFeedSync(options: { auto: boolean }) {
       try {
         let text: string;
         try {
-          text = await fetchFeedText(feed.url);
+          text = await fetchFeedText(feed.url, feed.password);
         } catch (error) {
           const message = error instanceof Error ? error.message : '캘린더를 받아 오지 못했어요.';
           const latest = readFeed();
