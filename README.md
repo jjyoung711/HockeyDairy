@@ -32,7 +32,7 @@ npm run build:web    # dist-web/ : 해시 주소 + manifest + 아이콘 + sw.js
 ## 배포
 
 - **웹앱: GitHub Pages** (https://jjyoung711.github.io/HockeyDairy/). `main`에 푸시하면 `.github/workflows/deploy.yml`이 `npm run build:web` 결과(`dist-web`)를 `gh-pages` 브랜치에 올린다.
-- **캘린더 서버: Cloudflare Worker** (`worker/calendar.mjs`).
+- **캘린더 서버: Supabase Edge Function** `hockey-calendar` (`supabase/functions/hockey-calendar`). 드라마 기록 앱이 쓰는 Supabase 프로젝트(`thotxcuzckkxcriknqqp`)에 함수만 따로 얹었다. 그 프로젝트가 멈추거나 지워지면 캘린더 연결도 멈춘다. 고치면 함수를 다시 올려야 한다(자동 배포 아님).
 - 넷리파이는 쓰지 않는다 (`netlify.toml`의 `ignore`로 빌드를 건너뛴다. 예전 주소는 마지막 버전 그대로).
 
 ## SPA fallback (기본 빌드 `dist`)
@@ -156,9 +156,9 @@ node scripts/inline-artifact.mjs dist-artifact  # 스크립트·스타일을 합
 - 캘린더에서 오는 일정은 일정 길이와 상관없이 훈련 1시간 30분, 경기 1시간(제목에 시간을 적었으면 그 시간). `블랙핑크 트리걸스 3:0`처럼 점수가 있으면 경기·상대·점수로 읽는다.
 - 일정은 UID@날짜로 알아본다. 제목이 바뀌면(점수를 나중에 적음) 앱이 넣은 기록을 사용자가 고치지 않았으면 새 제목대로 고치고, 고쳤거나 직접 적은 기록이면 비어 있는 점수만 채운다.
 - 가져오는 일정: 등록된 팀 이름, 하키·아이스하키·hockey·한돈배, 훈련·경기·대회(뒤에 한글이 바로 붙지 않을 때. 다른 운동·교회·예비군·헬스 PT 말이 있으면 뺀다)만. 예전 규칙(○○배)으로 들어온 교회 예배 기록은 캘린더 연결 화면에서 찾아 지울 수 있다.
-- 브라우저는 캘린더 파일을 바로 못 읽어서(CORS) Cloudflare Worker `worker/calendar.mjs`가 구글·iCloud·아웃룩 주소만 대신 받아 준다. 네이버 캘린더는 아이디 + 애플리케이션 비밀번호(CalDAV)로 받는다.
-- Worker는 웹앱 주소(`https://jjyoung711.github.io`)에서 온 요청에만 답을 읽게 한다(CORS). 파일 하나라 Cloudflare에 그대로 올리면 된다.
-- 웹 빌드(`.env.web`의 `VITE_CALENDAR_PROXY`에 Worker 주소)에서만 켜진다. 연결 정보는 그 기기의 localStorage(`hockey-journal:calendar-feed`)에만 있다.
+- 브라우저는 캘린더 파일을 바로 못 읽어서(CORS) Supabase Edge Function `supabase/functions/hockey-calendar`가 구글·iCloud·아웃룩 주소만 대신 받아 준다. 네이버 캘린더는 아이디 + 애플리케이션 비밀번호(CalDAV)로 받는다.
+- 함수는 웹앱 주소(`https://jjyoung711.github.io`)에서 온 요청에만 답을 읽게 한다(CORS). 아무것도 저장하지 않는다.
+- 웹 빌드(`.env.web`의 `VITE_CALENDAR_PROXY`·`VITE_CALENDAR_KEY`)에서만 켜진다. 연결 정보는 그 기기의 localStorage(`hockey-journal:calendar-feed`)에만 있다.
 
 ## 하키팀 목록
 

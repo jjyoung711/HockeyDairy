@@ -14,12 +14,15 @@ import { isNewTeamId, namePattern, NEW_TEAM_PREFIX, parseRecordText, type Import
  * 앱을 열 때마다 지난 하키 일정 중 아직 안 가져온 것만 기록으로 넣는다.
  * (캘린더 → 앱 한 방향. 캘린더만 고치면 된다)
  *
- * 다른 사이트의 캘린더 파일은 브라우저가 바로 읽지 못해서, 웹앱(넷리파이)의 /api/calendar 가 대신 받아 준다.
+ * 다른 사이트의 캘린더 파일은 브라우저가 바로 읽지 못해서, 서버 함수(supabase/functions/hockey-calendar)가 대신 받아 준다.
  */
 
 /** 웹앱 빌드에서만 켜진다 (Claude 링크·개발 화면에는 받아 줄 서버가 없다) */
 export const CALENDAR_PROXY = import.meta.env.VITE_CALENDAR_PROXY ?? '';
 export const CALENDAR_FEED_ENABLED = CALENDAR_PROXY !== '';
+/** 서버 함수(Supabase) 문지기에게 보여 주는 공개 키. 없으면 보내지 않는다 */
+const CALENDAR_KEY = import.meta.env.VITE_CALENDAR_KEY ?? '';
+const KEY_HEADERS: Record<string, string> = CALENDAR_KEY ? { authorization: `Bearer ${CALENDAR_KEY}`, apikey: CALENDAR_KEY } : {};
 
 const STORAGE_KEY = 'hockey-journal:calendar-feed';
 /** 앱으로 돌아올 때는 이 간격보다 자주 받아 오지 않는다 (앱을 새로 열 때는 늘 받아 온다) */
@@ -192,7 +195,7 @@ export function writeFeed(feed: CalendarFeed | null) {
 /** 같은 탭 안에서 연결 상태가 바뀌었음을 알린다 */
 export const FEED_CHANGED = 'hockey-journal:calendar-feed-changed';
 
-/** 캘린더 파일을 받아 온다 (웹앱의 /api/calendar 를 거쳐) */
+/** 캘린더 파일을 받아 온다 (서버 함수를 거쳐) */
 export async function fetchFeedText(url: string, password?: string, fetcher: typeof fetch = fetch): Promise<string> {
   if (!CALENDAR_FEED_ENABLED) throw new Error('캘린더 자동 연결은 홈 화면 웹앱에서만 돼요.');
   let response: Response;
@@ -201,10 +204,10 @@ export async function fetchFeedText(url: string, password?: string, fetcher: typ
       ? await fetcher(CALENDAR_PROXY, {
           method: 'POST',
           cache: 'no-store',
-          headers: { 'content-type': 'application/json' },
+          headers: { ...KEY_HEADERS, 'content-type': 'application/json' },
           body: JSON.stringify({ provider: 'naver', id: url.slice(NAVER_FEED.length), password: password ?? '' }),
         })
-      : await fetcher(`${CALENDAR_PROXY}?url=${encodeURIComponent(url)}`, { cache: 'no-store' });
+      : await fetcher(`${CALENDAR_PROXY}?url=${encodeURIComponent(url)}`, { cache: 'no-store', headers: KEY_HEADERS });
   } catch {
     throw new Error('인터넷에 연결되지 않았어요. 잠시 뒤에 다시 해 주세요.');
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import worker, { fetchCalDav } from '../../worker/calendar.mjs';
+import worker, { fetchCalDav } from '../../supabase/functions/hockey-calendar/calendar.mjs';
 
 const BASE = 'https://caldav.calendar.naver.com/';
 const ms = (body) => `<?xml version="1.0"?><D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">${body}</D:multistatus>`;

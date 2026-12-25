@@ -7,8 +7,10 @@ interface ImportMetaEnv {
   readonly VITE_PWA?: string;
   /** Claude 링크(아티팩트)에서 테스트용 가짜 일정 버튼을 보여 준다 */
   readonly VITE_SAMPLE_DATA?: string;
-  /** 캘린더 자동 연결이 캘린더를 받아 오는 주소 (web 빌드: /api/calendar) */
+  /** 캘린더 자동 연결이 캘린더를 받아 오는 서버 함수 주소 (web 빌드) */
   readonly VITE_CALENDAR_PROXY?: string;
+  /** 그 서버 함수가 요구하는 공개 키 (Supabase anon) */
+  readonly VITE_CALENDAR_KEY?: string;
 }
 
 interface ImportMeta {

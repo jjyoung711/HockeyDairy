@@ -1,9 +1,9 @@
-// 구글·아이폰(iCloud)·아웃룩 캘린더 구독 주소(iCal)를 대신 받아 오는 작은 서버 함수 (Cloudflare Worker).
-// 브라우저는 다른 사이트의 캘린더 파일을 바로 읽을 수 없어서(CORS), 이 Worker가 받아서 웹앱에만 돌려준다.
+// 구글·아이폰(iCloud)·아웃룩 캘린더 구독 주소(iCal)를 대신 받아 오는 작은 서버 함수 (Supabase Edge Function, index.ts가 연다).
+// 브라우저는 다른 사이트의 캘린더 파일을 바로 읽을 수 없어서(CORS), 이 함수가 받아서 웹앱에만 돌려준다.
 // 아무 주소나 받지 않도록 캘린더 회사 주소만 허락한다.
 // 네이버 캘린더는 구독 주소 대신 CalDAV(아이디 + 애플리케이션 비밀번호)로 받아 iCal 한 파일로 묶어 준다. 비밀번호는 저장·기록하지 않는다.
 
-/** 이 Worker를 부를 수 있는 웹앱 주소 (GitHub Pages) */
+/** 이 함수를 부를 수 있는 웹앱 주소 (GitHub Pages) */
 const APP_ORIGINS = ['https://jjyoung711.github.io'];
 const ALLOWED_HOSTS = [/^calendar\.google\.com$/, /^([a-z0-9-]+\.)?icloud\.com$/, /^outlook\.(live|office365|office)\.com$/];
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -211,7 +211,7 @@ export default {
     const origin = request.headers.get('origin');
     const cors = origin && APP_ORIGINS.includes(origin) ? { 'access-control-allow-origin': origin, vary: 'origin' } : {};
     if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: { ...cors, 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400' } });
+      return new Response(null, { status: 204, headers: { ...cors, 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'authorization, apikey, content-type', 'access-control-max-age': '86400' } });
     }
     const response = await handle(request);
     for (const [name, value] of Object.entries(cors)) response.headers.set(name, value);
