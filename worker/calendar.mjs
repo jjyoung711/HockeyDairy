@@ -1,8 +1,10 @@
-// 구글·아이폰(iCloud)·아웃룩 캘린더 구독 주소(iCal)를 대신 받아 오는 작은 서버 함수.
-// 브라우저는 다른 사이트의 캘린더 파일을 바로 읽을 수 없어서(CORS), 앱과 같은 주소(/api/calendar)에서 받아 준다.
+// 구글·아이폰(iCloud)·아웃룩 캘린더 구독 주소(iCal)를 대신 받아 오는 작은 서버 함수 (Cloudflare Worker).
+// 브라우저는 다른 사이트의 캘린더 파일을 바로 읽을 수 없어서(CORS), 이 Worker가 받아서 웹앱에만 돌려준다.
 // 아무 주소나 받지 않도록 캘린더 회사 주소만 허락한다.
 // 네이버 캘린더는 구독 주소 대신 CalDAV(아이디 + 애플리케이션 비밀번호)로 받아 iCal 한 파일로 묶어 준다. 비밀번호는 저장·기록하지 않는다.
 
+/** 이 Worker를 부를 수 있는 웹앱 주소 (GitHub Pages) */
+const APP_ORIGINS = ['https://jjyoung711.github.io'];
 const ALLOWED_HOSTS = [/^calendar\.google\.com$/, /^([a-z0-9-]+\.)?icloud\.com$/, /^outlook\.(live|office365|office)\.com$/];
 const MAX_BYTES = 5 * 1024 * 1024;
 const TIMEOUT_MS = 10_000;
@@ -29,7 +31,8 @@ function reply(status, body, type = 'text/plain; charset=utf-8') {
 async function readLimited(response) {
   const reader = response.body?.getReader();
   if (!reader) return '';
-  const chunks = [];
+  const decoder = new TextDecoder('utf-8');
+  let text = '';
   let size = 0;
   for (;;) {
     const { done, value } = await reader.read();
@@ -39,9 +42,9 @@ async function readLimited(response) {
       await reader.cancel();
       throw new Error('too-big');
     }
-    chunks.push(value);
+    text += decoder.decode(value, { stream: true });
   }
-  return new TextDecoder('utf-8').decode(Buffer.concat(chunks.map((chunk) => Buffer.from(chunk))));
+  return text + decoder.decode();
 }
 
 export const NAVER_CALDAV = 'https://caldav.calendar.naver.com/';
@@ -73,7 +76,7 @@ const hasTag = (xml, name) => new RegExp(`<${P}${name}(?:\\s[^>]*)?/?>`).test(xm
  */
 export async function fetchCalDav({ base, user, password, fetcher = fetch, signal }) {
   const origin = new URL(base);
-  const auth = `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`;
+  const auth = `Basic ${btoa(String.fromCharCode(...new TextEncoder().encode(`${user}:${password}`)))}`;
   let total = 0;
   const dav = async (method, target, depth, body) => {
     let url = target;
@@ -170,7 +173,7 @@ async function naverCalendar(request) {
   }
 }
 
-export default async function handler(request) {
+async function handle(request) {
   if (request.method === 'POST') return naverCalendar(request);
   if (request.method !== 'GET') return reply(405, '지원하지 않는 요청이에요.');
   let url = checkCalendarUrl(new URL(request.url).searchParams.get('url'));
@@ -202,4 +205,16 @@ export default async function handler(request) {
   }
 }
 
-export const config = { path: '/api/calendar' };
+export default {
+  async fetch(request) {
+    // 웹앱 주소에서 온 요청에만 브라우저가 답을 읽게 한다
+    const origin = request.headers.get('origin');
+    const cors = origin && APP_ORIGINS.includes(origin) ? { 'access-control-allow-origin': origin, vary: 'origin' } : {};
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: { ...cors, 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400' } });
+    }
+    const response = await handle(request);
+    for (const [name, value] of Object.entries(cors)) response.headers.set(name, value);
+    return response;
+  },
+};

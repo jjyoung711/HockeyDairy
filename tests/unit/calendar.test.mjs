@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fetchCalDav } from '../../netlify/functions/calendar.mjs';
+import worker, { fetchCalDav } from '../../worker/calendar.mjs';
 
 const BASE = 'https://caldav.calendar.naver.com/';
 const ms = (body) => `<?xml version="1.0"?><D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">${body}</D:multistatus>`;
@@ -51,5 +51,18 @@ describe('네이버 캘린더 (CalDAV)', () => {
   it('비밀번호가 틀리면 auth 오류', async () => {
     const { fetcher } = fakeServer();
     await expect(fetchCalDav({ base: BASE, user: 'hockeyfan', password: 'nope', fetcher })).rejects.toThrow('auth');
+  });
+});
+
+describe('웹앱에서만 부르기 (CORS)', () => {
+  const ask = (method, origin, url = 'https://w.example/?url=https://example.com/a.ics') => worker.fetch(new Request(url, { method, headers: origin ? { origin } : {} }));
+
+  it('웹앱 주소에서 온 요청에만 허락 머리말을 붙이고, 미리 묻기(OPTIONS)에 답한다', async () => {
+    const pre = await ask('OPTIONS', 'https://jjyoung711.github.io');
+    expect([pre.status, pre.headers.get('access-control-allow-origin'), pre.headers.get('access-control-allow-methods')]).toEqual([204, 'https://jjyoung711.github.io', 'GET, POST']);
+    const bad = await ask('GET', 'https://jjyoung711.github.io');
+    expect([bad.status, bad.headers.get('access-control-allow-origin'), await bad.text()]).toEqual([400, 'https://jjyoung711.github.io', '구글·아이폰·아웃룩 캘린더 주소만 연결할 수 있어요.']);
+    expect((await ask('GET', 'https://evil.example')).headers.get('access-control-allow-origin')).toBeNull();
+    expect((await ask('DELETE', null)).status).toBe(405);
   });
 });
